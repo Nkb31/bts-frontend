@@ -1,6 +1,7 @@
+import Brand from "./Brand";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FaBuilding, FaEnvelope, FaLock } from "react-icons/fa";
+import { FaEnvelope, FaLock } from "react-icons/fa";
 import api from "../services/api";
 import ThemeToggle from "./ThemeToggle";
 
@@ -44,9 +45,7 @@ export default function ForgotPassword() {
             ← Back to home
           </Link>
           <div className="mb-8 text-center">
-            <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-ink text-on-primary">
-              <FaBuilding className="text-xl" aria-hidden="true" />
-            </div>
+            <div className="mb-5 flex justify-center"><Brand /></div>
             <h1 className="font-geist text-3xl font-medium tracking-tight text-ink sm:text-4xl">Change your password</h1>
             <p className="mt-2 font-geist text-body-md text-body">Enter your email and choose a new password</p>
           </div>

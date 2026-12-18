@@ -1,3 +1,4 @@
+import { Waves } from "../components/CardArt";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { FaUniversity } from "react-icons/fa";
@@ -159,7 +160,7 @@ function Dashboard() {
         <header id="overview" className="mb-8 flex scroll-mt-24 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="section-eyebrow mb-2">Personal banking</p>
-            <h1 className="font-geist font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink">Good to see you</h1>
+            <h1 className="font-geist font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink">Account overview</h1>
             <p className="mt-2 font-geist text-body-md text-body">Manage your accounts and keep your money moving.</p>
           </div>
           <button onClick={createAccount} disabled={creating || loading} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
@@ -168,6 +169,7 @@ function Dashboard() {
         </header>
 
         <section className="hero-card relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:p-10">
+          <Waves />
           <div className="relative grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <div>
               <p className="font-geist text-body-sm text-white/70">Total balance</p>

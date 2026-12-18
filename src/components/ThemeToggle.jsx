@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { FaMoon, FaSun } from "react-icons/fa";
+import { FiMoon, FiSun } from "react-icons/fi";
 
 function getInitialTheme() {
   const savedTheme = localStorage.getItem("theme");
   if (savedTheme === "dark" || savedTheme === "light") return savedTheme;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "dark";
 }
 
 export default function ThemeToggle() {
@@ -34,7 +34,7 @@ export default function ThemeToggle() {
       title={isDark ? "Switch to light mode" : "Switch to dark mode"}
       className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-hairline bg-canvas-elevated text-ink transition-colors hover:bg-hairline-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
     >
-      {isDark ? <FaSun aria-hidden="true" /> : <FaMoon aria-hidden="true" />}
+      {isDark ? <FiSun aria-hidden="true" /> : <FiMoon aria-hidden="true" />}
     </button>
   );
 }

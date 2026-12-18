@@ -1,6 +1,7 @@
+import Brand from "./Brand";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { FaBars, FaBuilding, FaChartLine, FaSignOutAlt, FaTimes, FaWallet } from "react-icons/fa";
+import { FaBars, FaChartLine, FaSignOutAlt, FaTimes, FaWallet } from "react-icons/fa";
 import ThemeToggle from "./ThemeToggle";
 import api from "../services/api";
 
@@ -33,8 +34,7 @@ function Navbar() {
     <header className="sticky top-0 z-50 border-b border-hairline bg-canvas/90 backdrop-blur-md">
       <div className="container-responsive flex h-16 items-center justify-between gap-4">
         <Link to="/dashboard" className="flex min-w-0 items-center gap-3" onClick={closeMenu}>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink text-on-primary shadow-sm" aria-hidden="true"><FaBuilding className="text-sm" /></span>
-          <span className="min-w-0"><span className="block truncate font-geist text-sm font-medium tracking-tight text-ink sm:text-base">Bank Transaction System</span><span className="hidden font-geist-mono text-[10px] uppercase tracking-[0.18em] text-mute sm:block">Personal banking</span></span>
+          <Brand />
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">

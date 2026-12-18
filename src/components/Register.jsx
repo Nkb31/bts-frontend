@@ -1,6 +1,7 @@
+import Brand from "./Brand";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaUser, FaEnvelope, FaLock, FaBuilding } from "react-icons/fa";
+import { FaUser, FaEnvelope, FaLock } from "react-icons/fa";
 import api from "../services/api";
 import ThemeToggle from "./ThemeToggle";
 
@@ -9,6 +10,7 @@ export default function Register() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -16,6 +18,7 @@ export default function Register() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setNotice("");
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;
@@ -27,6 +30,10 @@ export default function Register() {
     setLoading(true);
     try {
       const res = await api.post("/api/auth/register", { username: name, email, password });
+      if (!res.data.token) {
+        setNotice(res.data.message || "Check your email to verify your account.");
+        return;
+      }
       localStorage.setItem("token", res.data.token);
       navigate("/dashboard");
     } catch (err) {
@@ -58,7 +65,7 @@ export default function Register() {
   );
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center auth-shell p-4 sm:p-6 lg:p-8">
+    <main id="main-content" tabIndex={-1} className="relative flex min-h-screen items-center justify-center auth-shell p-4 sm:p-6 lg:p-8">
       <div className="fixed right-4 top-4 z-10"><ThemeToggle /></div>
       <div className="w-full max-w-112">
         <div className="auth-card rounded-lg border border-hairline bg-canvas-elevated p-6 sm:p-8">
@@ -66,11 +73,12 @@ export default function Register() {
             ← Back to home
           </Link>
           <div className="mb-8 text-center">
-            <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full bg-ink text-on-primary"><FaBuilding className="text-xl" /></div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-hairline bg-hairline-soft px-2.5 py-1 font-geist-mono text-[10px] font-medium uppercase tracking-[0.2em] text-mute">BTS • private banking</div>
-            <h1 className="font-geist text-3xl font-medium tracking-tight text-ink sm:text-4xl">Bank Transaction System</h1>
-            <p className="mt-2 font-geist text-body-md text-body">Create your account and unlock a streamlined money experience.</p>
+            <div className="mb-5 flex justify-center"><Brand /></div>
+
+            <h1 className="font-geist text-3xl font-medium tracking-tight text-ink sm:text-4xl">Create account</h1>
+            <p className="mt-2 font-geist text-body-md text-body">Enter your details to get started.</p>
           </div>
+          {notice && <p className="mb-5 text-cyan" role="status">{notice}</p>}
           {error && <div role="alert" className="mb-6 rounded-sm border border-error bg-error-deep/10 px-4 py-3 font-geist text-body-sm text-error">{error}</div>}
           <form onSubmit={handleSubmit} className="space-y-5" autoComplete="on">
             {field("register-name", "Full Name", <FaUser className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" />, name, setName, "text", "John Doe", "name")}
@@ -90,6 +98,6 @@ export default function Register() {
         </div>
         <p className="mt-6 text-center font-geist text-body-sm text-mute">Your data is protected with JWT authentication</p>
       </div>
-    </div>
+    </main>
   );
 }
