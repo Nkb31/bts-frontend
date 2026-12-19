@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { FiArrowLeft, FiCopy, FiCreditCard, FiMessageSquare, FiMonitor, FiSend, FiShield, FiSmartphone, FiUser } from "react-icons/fi";
+import Brand from "../components/Brand";
 import api from "../services/api";
 import ThemeToggle from "../components/ThemeToggle";
 import useRequestKey from "../services/useRequestKey";
 
-const panel = "feature-card min-w-0 rounded-2xl p-5 sm:p-6 space-y-4";
-const heading = "text-heading-lg font-medium";
+const tools = [
+  ["Security", FiShield], ["Accounts", FiCreditCard], ["Payments", FiSend], ["Disputes", FiMessageSquare],
+];
+
+const panel = "feature-card min-w-0 rounded-2xl p-4 sm:p-6 space-y-4 [overflow-wrap:anywhere]";
+const heading = "flex items-center gap-2 text-xl font-semibold tracking-tight";
 const field = "text-input w-full mt-1 min-w-0";
-const button = "btn-primary-sm disabled:opacity-50";
+const button = "btn-primary-sm px-4 disabled:opacity-50";
 const secondary = "btn-ghost-sm disabled:opacity-50";
 const line = "border-t border-hairline pt-3 flex flex-wrap items-center gap-3 justify-between";
 const date = value => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) + " IST";
@@ -15,7 +21,7 @@ const money = amount => amount.toLocaleString("en-IN", { currency: "INR", style:
 const ref = id => "…" + id.slice(-8);
 
 function Password() {
-  return <label className="block">Current password<input className={field} autoComplete="current-password" name="password" type="password" required /></label>;
+  return <label className="block min-w-0">Current password<input className={field} autoComplete="current-password" name="password" type="password" required /></label>;
 }
 
 function Security({ data, run, busy, finish }) {
@@ -39,19 +45,23 @@ function Security({ data, run, busy, finish }) {
       run("/security/factor", { ...body, enable: !data.enabled }, finish);
     }
   }
-  return <>
-    {data.userId && <section className={panel}>
-      <h2 className={heading}>Your BTS user ID</h2>
-      <div className="flex flex-wrap items-center gap-3">
-        <code className="select-all break-all">{data.userId}</code>
-        <button type="button" className={secondary} onClick={copyId}>Copy ID</button>
+  return <div className="grid gap-5 lg:grid-cols-2 items-start">
+    {data.userId && <section className="lg:col-span-2 rounded-2xl border border-hairline bg-link-soft flex flex-wrap items-center gap-4 p-4 sm:p-6">
+      <FiUser aria-hidden className="hidden sm:block text-link" size={26} />
+      <div className="min-w-0 flex-1 basis-60 space-y-1">
+        <h2 className="font-medium text-sm">Your BTS user ID</h2>
+        <code className="block select-all break-all text-[14px] sm:text-lg">{data.userId}</code>
+        <p className="text-body-sm text-mute">Only share this ID with a trusted administrator to request reviewer access.</p>
       </div>
-      <p role="status" className="text-body-sm text-mute">{copyMessage || "Share this ID only with a trusted administrator when requesting reviewer access."}</p>
+      <div>
+        <button type="button" className={secondary + " inline-flex items-center bg-canvas-elevated gap-2"} onClick={copyId}><FiCopy aria-hidden /> Copy ID</button>
+        <p role="status" className="text-body-sm text-link empty:hidden mt-1">{copyMessage}</p>
+      </div>
     </section>}
     <section className={panel}>
-      <h2 className={heading}>Authenticator app</h2>
-      <p>{data.enabled ? "Enabled. Enter your password and a fresh authenticator or recovery code to disable." :
-        "Use an authenticator app as your second sign-in step. Changing this setting signs out every device."}</p>
+      <h2 className={heading}><FiSmartphone aria-hidden className="text-link shrink-0" />Authenticator app</h2>
+      <p className="text-mute">{data.enabled ? "Enabled. Enter your password and a fresh authenticator or recovery code to disable." :
+        "Add a second sign-in step with an authenticator app."} Changing this setting signs out every device.</p>
       <form className="space-y-4" onSubmit={submit}>
         {setup && <div className="space-y-2">
           <p>Scan this code within 10 minutes, then confirm your password and the code from the app.</p>
@@ -65,19 +75,24 @@ function Security({ data, run, busy, finish }) {
       </form>
     </section>
     <section className={panel}>
-      <h2 className={heading}>Devices and sign-in history</h2>
+      <h2 className={heading}><FiMonitor aria-hidden className="text-link shrink-0" />Devices and sign-in history</h2>
       <p className="text-mute">Successful sign-ins from the past 30 days, up to 100.</p>
+      {!data.sessions.length && <p>No recent sign-ins.</p>}
       {data.sessions.map(s => <div key={s._id} className={line}>
         <div className="min-w-0">
-          <p className="font-medium">{s._id === data.current ? "This device · " : ""}{s.method} · {date(s.createdAt)}</p>
-          <p className="text-body-sm text-mute break-all">{s.device}</p>
+          <p className="font-medium">{s._id === data.current && <span className="text-link">This device · </span>}{s.method}</p>
+          <p className="text-body-sm text-mute">{date(s.createdAt)}</p>
+          {s.device && <details className="text-body-sm">
+            <summary className="cursor-pointer text-link">Device details</summary>
+            <p className="text-mute break-all">{s.device}</p>
+          </details>}
         </div>
         {s.revoked ? "Signed out" : new Date(s.expires) <= new Date() ? "Expired" :
           <button className={secondary} disabled={busy} onClick={() => run("/security/" + s._id, null,
             s._id === data.current ? () => finish({ codes: [] }) : undefined, "DELETE")}>Sign out</button>}
       </div>)}
     </section>
-  </>;
+  </div>;
 }
 
 function Payments({ data, accounts, run, busy }) {
@@ -223,21 +238,28 @@ export default function Banking() {
     localStorage.removeItem("token");
     setCodes(codes);
   }
-  if (codes?.length) return <main id="main-content" className="mx-auto max-w-lg p-8 space-y-5 text-ink">
+  if (codes?.length) return <main id="main-content" className="mx-auto max-w-lg px-4 py-8 space-y-5 text-ink">
     <h1 className={heading}>Save your recovery codes</h1>
     <p>Keep these codes private. Each works once. This is the only time they are shown.</p>
-    <pre className="rounded-xl bg-link-soft p-5">{codes.join("\n")}</pre>
+    <pre className="whitespace-pre-wrap break-all rounded-xl bg-link-soft p-5">{codes.join("\n")}</pre>
     <Link className="text-link" to="/login">I saved my codes · Sign in again</Link>
   </main>;
   if (!token || expired) return <Navigate to="/login" replace />;
-  return <main id="main-content" className="mx-auto max-w-4xl px-4 py-8 space-y-5 font-geist text-ink">
-    <div className="flex justify-between items-center"><Link to="/dashboard" className="text-link">← Dashboard</Link><ThemeToggle /></div>
-    <h1 className="text-3xl font-medium">Manage banking</h1>
-    <nav aria-label="Account tools" className="flex flex-wrap gap-2">
-      {["Security", "Accounts", "Payments", "Disputes"].map(name => <button key={name} className="btn-ghost-sm aria-pressed:bg-link-soft aria-pressed:text-link"
-        aria-pressed={tab === name} disabled={busy} onClick={() => { setTab(name); setMessage(""); }}>{name}</button>)}
+  return <main id="main-content" className="mx-auto w-full max-w-[68rem] px-4 sm:px-6 pb-10 space-y-5 font-geist text-ink">
+    <div className="flex items-center gap-4 py-4 border-b border-hairline">
+      <Link to="/dashboard" className="mr-auto"><Brand /></Link>
+      <Link to="/dashboard" className="flex items-center gap-1.5 text-link font-medium text-sm"><FiArrowLeft aria-hidden />Dashboard</Link>
+      <ThemeToggle />
+    </div>
+    <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight pt-2">Manage banking</h1>
+    <nav aria-label="Account tools" className="grid grid-cols-4 sm:flex sm:gap-3 border-b border-hairline">
+      {tools.map(([name, Icon]) => <button key={name}
+        className="flex flex-col sm:flex-row justify-center items-center gap-1 sm:gap-2 py-3 sm:px-5 text-xs sm:text-base font-medium rounded-t-lg border-b-2 border-transparent text-mute cursor-pointer hover:bg-link-soft aria-pressed:bg-link-soft aria-pressed:border-link aria-pressed:text-link"
+        aria-pressed={tab === name} disabled={busy} onClick={() => { setTab(name); setMessage(""); }}>
+        <Icon aria-hidden size={18} />{name}
+      </button>)}
     </nav>
-    <p role="status" className="text-body-sm">{message || (!view ? "Loading…" : "")}</p>
+    <p role="status" className="text-body-sm empty:hidden">{message || (!view ? "Loading…" : "")}</p>
     {view && tab === "Security" && <Security data={view.identity} run={run} busy={busy} finish={finish} />}
     {view && tab === "Accounts" && <section className={panel}>
       <h2 className={heading}>Account controls</h2>
