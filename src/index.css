@@ -367,7 +367,10 @@
     animation:button-sheen .65s ease-out;
   }
   :is(.btn-primary, .open-link) svg { transition:translate .22s ease-out }
-  button[aria-pressed] svg { transition:rotate .4s }
+  [data-theme-toggle] svg { transition:rotate .3s ease-out }
+  .banking-panel, nav[aria-label="Mobile navigation"] {
+    animation:arrive .2s ease-out backwards;
+  }
   @media (hover:hover) and (pointer:fine) {
     :is(.btn-primary,.btn-primary-sm,.btn-secondary,.btn-ghost-sm,.open-link,.actions button):hover:not(:disabled,:active) {
       translate:0 -2px;
@@ -378,7 +381,7 @@
     }
     .btn-primary:hover:not(:disabled) svg { translate:4px }
     .open-link:hover svg { translate:2px -2px }
-    button[aria-pressed]:hover svg { rotate:45deg }
+    [data-theme-toggle]:hover svg { rotate:30deg }
   }
   :is(button,.btn-primary,.open-link):active:not(:disabled) {
     scale:.955;

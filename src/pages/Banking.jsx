@@ -10,7 +10,7 @@ const tools = [
   ["Security", FiShield], ["Accounts", FiCreditCard], ["Payments", FiSend], ["Disputes", FiMessageSquare],
 ];
 
-const panel = "feature-card min-w-0 rounded-2xl p-4 sm:p-6 space-y-4 [overflow-wrap:anywhere]";
+const panel = "banking-panel feature-card min-w-0 rounded-2xl p-4 sm:p-6 space-y-4 [overflow-wrap:anywhere]";
 const heading = "flex items-center gap-2 text-xl font-semibold tracking-tight";
 const field = "text-input w-full mt-1 min-w-0";
 const button = "btn-primary-sm px-4 disabled:opacity-50";
@@ -96,7 +96,7 @@ function Security({ data, run, busy, finish }) {
 }
 
 function Payments({ data, accounts, run, busy }) {
-  const keyFor = useRequestKey();
+  const [keyFor, resetKey] = useRequestKey();
   const [draft, setDraft] = useState(null);
   const active = accounts.filter(a => a.status === "Active" && a.currency === "INR");
   function preview(event) {
@@ -128,7 +128,7 @@ function Payments({ data, accounts, run, busy }) {
       {!active.length || !data.payees.length ? <p>Scheduling requires an active account and a saved beneficiary.</p> :
         draft ? <form className="space-y-3 break-words" onSubmit={e => {
           e.preventDefault();
-          run("/banking/schedule", { ...draft, password: e.currentTarget.elements.password.value }, () => setDraft(null));
+          run("/banking/schedule", { ...draft, password: e.currentTarget.elements.password.value }, () => { resetKey(); setDraft(null); });
         }}>
           <p>Send {money(draft.amountPaise/100)} from {ref(draft.from)} to {data.payees.find(p => p._id === draft.payee)?.name} · {data.payees.find(p => p._id === draft.payee)?.account}</p>
           <p>Starts {date(draft.due)} · {draft.frequency}{draft.frequency !== "once" && " until cancelled or paused"}.</p>
