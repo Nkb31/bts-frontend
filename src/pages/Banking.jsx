@@ -20,6 +20,15 @@ function Password() {
 
 function Security({ data, run, busy, finish }) {
   const [setup, setSetup] = useState(null);
+  const [copyMessage, setCopyMessage] = useState("");
+  async function copyId() {
+    try {
+      await navigator.clipboard.writeText(data.userId);
+      setCopyMessage("User ID copied.");
+    } catch {
+      setCopyMessage("Select the user ID above and copy it manually.");
+    }
+  }
   function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -31,6 +40,14 @@ function Security({ data, run, busy, finish }) {
     }
   }
   return <>
+    {data.userId && <section className={panel}>
+      <h2 className={heading}>Your BTS user ID</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <code className="select-all break-all">{data.userId}</code>
+        <button type="button" className={secondary} onClick={copyId}>Copy ID</button>
+      </div>
+      <p role="status" className="text-body-sm text-mute">{copyMessage || "Share this ID only with a trusted administrator when requesting reviewer access."}</p>
+    </section>}
     <section className={panel}>
       <h2 className={heading}>Authenticator app</h2>
       <p>{data.enabled ? "Enabled. Enter your password and a fresh authenticator or recovery code to disable." :
