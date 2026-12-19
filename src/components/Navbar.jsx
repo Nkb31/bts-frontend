@@ -5,12 +5,15 @@ import { FaBars, FaChartLine, FaSignOutAlt, FaTimes, FaWallet } from "react-icon
 import ThemeToggle from "./ThemeToggle";
 import api from "../services/api";
 
-function Navbar() {
+function Navbar({ reviewer }) {
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navLinks = [
     { href: "#overview", label: "Overview", icon: FaChartLine },
     { href: "#accounts", label: "Accounts", icon: FaWallet },
+    { href: "/plans", label: "Planning", icon: FaWallet },
+    ...(reviewer ? [{ href: "/reviews", label: "Reviews", icon: FaChartLine }] : []),
+    { href: "/banking", label: "Manage", icon: FaWallet },
     { href: "#activity", label: "Activity", icon: FaChartLine },
   ];
 
