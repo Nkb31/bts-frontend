@@ -193,22 +193,13 @@
   --radius-full: 9999px;
 
   /* Spacing */
-  --spacing-xxs: 4px;
-  --spacing-xs: 8px;
-  --spacing-sm: 12px;
-  --spacing-md: 16px;
-  --spacing-lg: 24px;
-  --spacing-xl: 32px;
-  --spacing-2xl: 40px;
-  --spacing-3xl: 64px;
-  --spacing-4xl: 96px;
   --spacing-section: 128px;
 }
 
 @layer components {
   /* Nav Bar */
   .nav-bar {
-    @apply bg-canvas text-body border-b border-hairline py-sm px-lg;
+    @apply bg-canvas text-body border-b border-hairline py-3 px-6;
   }
 
   /* Buttons */
@@ -246,11 +237,11 @@
 
   /* Cards */
   .feature-card {
-    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-md p-lg;
+    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-md p-6;
   }
 
   .feature-card-elevated {
-    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-md p-lg shadow-sm;
+    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-md p-6 shadow-sm;
   }
 
   .section-eyebrow {
@@ -258,31 +249,31 @@
   }
 
   .pricing-card {
-    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-lg p-xl;
+    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-lg p-8;
   }
 
   .code-block {
-    @apply bg-canvas-elevated text-ink border border-hairline font-geist-mono text-code rounded-md p-md;
+    @apply bg-canvas-elevated text-ink border border-hairline font-geist-mono text-code rounded-md p-4;
   }
 
   /* Hero Band */
   .hero-band {
-    @apply bg-canvas text-ink font-geist text-display-xl py-section px-lg;
+    @apply bg-canvas text-ink font-geist text-display-xl py-section px-6;
   }
 
   /* CTA Band */
   .cta-band {
-    @apply bg-canvas text-ink font-geist text-display-xl py-4xl px-lg;
+    @apply bg-canvas text-ink font-geist text-display-xl py-24 px-6;
   }
 
   /* Footer */
   .footer {
-    @apply bg-canvas text-body border-t border-hairline font-geist text-body-md py-3xl px-lg;
+    @apply bg-canvas text-body border-t border-hairline font-geist text-body-md py-16 px-6;
   }
 
   /* Logo Strip */
   .logo-strip {
-    @apply bg-canvas text-mute font-geist text-body-md py-xl px-lg;
+    @apply bg-canvas text-mute font-geist text-body-md py-8 px-6;
   }
 }
 
