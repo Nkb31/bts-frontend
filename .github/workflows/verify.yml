@@ -21,8 +21,16 @@ jobs:
       - run: docker build -t bts-web .
       - name: Check dashboard route
         run: |
-          docker run -d -p 127.0.0.1:8080:80 bts-web
-          curl --fail --retry 5 --retry-connrefused http://127.0.0.1:8080/reviews | grep -q 'id="root"'
+          docker run -d --name bts-web-test -p 127.0.0.1:8080:80 bts-web
+          for attempt in {1..20}; do
+            if curl -fsS --max-time 3 http://127.0.0.1:8080/reviews -o "$RUNNER_TEMP/dashboard.html" &&
+               grep -q 'id="root"' "$RUNNER_TEMP/dashboard.html"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs bts-web-test
+          exit 1
       - if: github.event_name == 'workflow_dispatch'
         run: docker save bts-web | gzip > frontend-image.tar.gz
       - if: github.event_name == 'workflow_dispatch'
