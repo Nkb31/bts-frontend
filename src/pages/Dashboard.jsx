@@ -21,7 +21,9 @@ function formatCurrency(amount, currency) {
 }
 
 function Dashboard() {
-  const requestKey = useRequestKey();
+  const [requestKey, resetKey] = useRequestKey();
+  const [revision, refresh] = useState({ notify: false });
+  const refreshAccounts = () => refresh({ notify: false });
   const [accounts, setAccounts] = useState([]);
   const [balances, setBalances] = useState({});
   const [analytics, setAnalytics] = useState(null);
@@ -35,10 +37,12 @@ function Dashboard() {
   const [depositAccountId, setDepositAccountId] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
   const [error, setError] = useState("");
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
 
+  const active = accounts.filter(a => a.status === "Active" && a.currency === "INR");
   const totalsByCurrency = useMemo(() => accounts.reduce((totals, account) => {
     const currency = account.currency || "INR";
     totals[currency] = (totals[currency] || 0) + (Number(balances[account._id]) || 0);
@@ -53,19 +57,27 @@ function Dashboard() {
       navigate("/login", { replace: true });
       return undefined;
     }
-    let cancelled = false;
     let timer;
-    let generation = 0;
-    async function refresh(notify = false) {
-      const current = ++generation;
-      const config = { headers: { Authorization: `Bearer ${token}` } };
+    const stop = listen(token, notify => {
+      clearTimeout(timer);
+      timer = setTimeout(() => refresh({ notify }), 300);
+    });
+    return () => { clearTimeout(timer); stop(); };
+  }, [navigate, token]);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      const config = { signal, headers: { Authorization: `Bearer ${token}` } };
       try {
         const [accountRes, historyRes, analyticsRes] = await Promise.all([
           api.get("/api/accounts", config),
           api.get("/api/transactions", config),
           api.get("/api/transactions/analytics", config).catch(() => null),
         ]);
-        if (cancelled || current !== generation) return;
+        if (signal.aborted) return;
         const list = accountRes.data.accounts;
         // Support rolling upgrades where the old API only has per-account balances.
         const amounts = accountRes.data.balances ?? Object.fromEntries(await Promise.all(
@@ -74,36 +86,32 @@ function Dashboard() {
             return [account._id, data.balance];
           }),
         ));
-        if (cancelled || current !== generation) return;
+        if (signal.aborted) return;
         setAccounts(list);
         setBalances(amounts);
-        setDepositAccountId(previous => previous || list[0]?._id || "");
+        setDepositAccountId(previous => previous || list.find(a => a.status === "Active" && a.currency === "INR")?._id || "");
         setPayees(historyRes.data.payees || []);
         setTransactions(historyRes.data.transactions);
         setReviewer(historyRes.data.reviewer === true);
         setDemo(historyRes.data.demoEnabled === true);
         setAnalytics(analyticsRes?.data ?? null);
-        setError("");
-        if (notify) setNotice("New account activity. Balances and recent transfers updated.");
+        setRefreshFailed(false);
+        if (revision.notify) setNotice("New account activity. Balances and recent transfers updated.");
       } catch (err) {
-        if (cancelled || current !== generation) return;
+        if (signal.aborted) return;
         if (err.response?.status === 401) {
           localStorage.removeItem("token");
           navigate("/login", { replace: true });
           return;
         }
-        setError("Couldn’t refresh your accounts. Displayed balances may be out of date.");
+        setRefreshFailed(true);
       } finally {
-        if (!cancelled && current === generation) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     }
-    refresh();
-    const stop = listen(token, notify => {
-      clearTimeout(timer);
-      timer = setTimeout(() => refresh(notify), 300);
-    });
-    return () => { cancelled = true; clearTimeout(timer); stop(); };
-  }, [navigate, token]);
+    load();
+    return () => controller.abort();
+  }, [revision, navigate, token]);
 
   const createAccount = async () => {
     setCreating(true);
@@ -112,7 +120,7 @@ function Dashboard() {
     try {
       await api.post("/api/accounts", {}, { headers: { Authorization: `Bearer ${token}` } });
       setNotice("Account created successfully.");
-      setTimeout(() => window.location.reload(), 400);
+      refreshAccounts();
     } catch (err) {
       if (err.response?.status === 401) {
         localStorage.removeItem("token");
@@ -146,7 +154,8 @@ function Dashboard() {
       );
       setNotice("Funds added successfully.");
       setDepositAmount("");
-      setTimeout(() => window.location.reload(), 500);
+      resetKey();
+      refreshAccounts();
     } catch (err) {
       if (err.response?.status === 401) {
         localStorage.removeItem("token");
@@ -171,11 +180,15 @@ function Dashboard() {
             <h1 className="font-geist font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink">Account overview</h1>
             <p className="mt-2 font-geist text-body-md text-body">Manage your accounts and keep your money moving.</p>
           </div>
-          <button onClick={createAccount} disabled={creating || loading} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
+          <button onClick={createAccount} disabled={creating || loading || refreshFailed} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
             {creating ? "Creating account..." : "Create account"}
           </button>
         </header>
 
+        {refreshFailed && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error p-4">
+          Balances may be out of date. We couldn’t refresh your accounts.
+          <button type="button" className="btn-ghost-sm" onClick={refreshAccounts}>Retry</button>
+        </div>}
         <section className="hero-card relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:p-10">
           <Waves />
           <div className="relative grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
@@ -223,7 +236,7 @@ function Dashboard() {
         {error && <div role="alert" className="mt-6 bg-error-deep/10 border border-error text-error rounded-sm px-4 py-3 font-geist text-body-sm">{error}</div>}
         {notice && <div role="status" className="mt-6 bg-cyan-soft border border-cyan text-ink rounded-sm px-4 py-3 font-geist text-body-sm">{notice}</div>}
 
-        {demo && accounts.length > 0 && (
+        {demo && active.length > 0 && (
           <div className="mb-8 feature-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -235,8 +248,9 @@ function Dashboard() {
             <form onSubmit={addFunds} className="mt-5 grid gap-4 md:grid-cols-[1.2fr_0.8fr_auto] md:items-end">
               <label className="font-geist text-label-sm text-ink">
                 Account
-                <select value={depositAccountId} onChange={(event) => setDepositAccountId(event.target.value)} className="text-input w-full mt-2" required>
-                  {accounts.map((account) => (
+                <select value={active.some(a => a._id === depositAccountId) ? depositAccountId : ""} onChange={(event) => setDepositAccountId(event.target.value)} className="text-input w-full mt-2" required>
+                  <option disabled value="">Choose an active account</option>
+                  {active.map((account) => (
                     <option key={account._id} value={account._id}>{account._id.slice(-8)} · {account.currency}</option>
                   ))}
                 </select>
@@ -265,6 +279,8 @@ function Dashboard() {
               <div className="mb-4 inline-block h-8 w-8 motion-safe:animate-spin rounded-full border-2 border-ink border-t-transparent" />
               <p className="font-geist text-body-md text-mute">Loading your accounts...</p>
             </div>
+          ) : refreshFailed && !accounts.length ? (
+            <p className="feature-card">Account list unavailable.</p>
           ) : accounts.length === 0 ? (
             <div className="feature-card text-center py-12">
               <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-hairline-soft text-mute" aria-hidden="true">
@@ -285,7 +301,8 @@ function Dashboard() {
 
         {!loading && accounts.length > 0 && (
           <div id="activity" className="mt-10 grid gap-8 scroll-mt-24 xl:grid-cols-[1.2fr_0.8fr]">
-            <TransferPanel payees={payees} accounts={accounts} token={token} onComplete={() => window.location.reload()} />
+            {active.length ? <TransferPanel payees={payees} accounts={active} token={token} onComplete={refreshAccounts} /> :
+              <p className="feature-card self-start">You need an active INR account to send a transfer.</p>}
             <TransactionHistory transactions={transactions} unusual={analytics?.months.flatMap(m => m.unusual)} accounts={accounts} />
           </div>
         )}
