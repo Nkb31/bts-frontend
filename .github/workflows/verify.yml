@@ -1,0 +1,41 @@
+name: BTS frontend
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: node --test
+      - run: docker build -t bts-web .
+      - name: Check dashboard route
+        run: |
+          docker run -d --name bts-web-test -p 127.0.0.1:8080:80 bts-web
+          for attempt in {1..20}; do
+            if curl -fsS --max-time 3 http://127.0.0.1:8080/reviews -o "$RUNNER_TEMP/dashboard.html" &&
+               grep -q 'id="root"' "$RUNNER_TEMP/dashboard.html"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs bts-web-test
+          exit 1
+      - if: github.event_name == 'workflow_dispatch'
+        run: docker save bts-web | gzip > frontend-image.tar.gz
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-image
+          path: frontend-image.tar.gz
+          retention-days: 3

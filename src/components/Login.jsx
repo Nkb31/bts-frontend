@@ -9,6 +9,7 @@ import ThemeToggle from "./ThemeToggle";
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [challenge, setChallenge] = useState("");
   const [otp, setOtp] = useState("");
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -21,6 +22,7 @@ export default function Login() {
     try {
       const res = await api.post("/api/auth/login", { email, password });
       if (res.data.requiresOtp) {
+        setChallenge(res.data.challenge || "");
         setRequiresOtp(true);
         setNotice(res.data.message || "Enter the login code sent to your email.");
         return;
@@ -34,7 +36,7 @@ export default function Login() {
   const verifyOtp = async (event) => {
     event.preventDefault(); setError(""); setNotice(""); setLoading(true);
     try {
-      const res = await api.post("/api/auth/login/verify-otp", { email, otp });
+      const res = await api.post("/api/auth/login/verify-otp", { email, otp, challenge });
       if (!res.data.token) throw new Error("Login did not return an authentication token.");
       localStorage.setItem("token", res.data.token); navigate("/dashboard");
     } catch (err) { setError(err.response?.data?.message || err.message || "Could not verify the login code."); }
@@ -60,7 +62,7 @@ export default function Login() {
             <div><label htmlFor="login-email" className="mb-2 block font-geist text-label-sm font-medium text-ink">Email address</label><div className="relative"><FaEnvelope aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-email" name="username" autoComplete="username" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="text-input w-full pl-10" required disabled={loading} /></div></div>
             <div><div className="mb-2 flex items-center justify-between"><label htmlFor="login-password" className="block font-geist text-label-sm font-medium text-ink">Password</label></div><div className="relative"><FaLock aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-password" name="password" autoComplete="current-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className="text-input w-full pl-10 pr-10" required disabled={loading} /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-mute transition-colors hover:text-ink" disabled={loading}>{showPassword ? <FaEyeSlash aria-hidden="true" className="text-sm" /> : <FaEye aria-hidden="true" className="text-sm" />}</button></div></div>
             <button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Signing you in..." : "Sign in"}</button>
-          </form> : <form onSubmit={verifyOtp} className="space-y-5"><div><label htmlFor="login-otp" className="mb-2 block font-geist text-label-sm font-medium text-ink">Login code</label><div className="relative"><FaKey aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-otp" name="otp" inputMode="numeric" autoComplete="one-time-code" type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="Enter the 6-digit code" className="text-input w-full pl-10" required disabled={loading} /></div></div><button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Verifying..." : "Verify and sign in"}</button></form>}
+          </form> : <form onSubmit={verifyOtp} className="space-y-5"><div><label htmlFor="login-otp" className="mb-2 block font-geist text-label-sm font-medium text-ink">Login code</label><div className="relative"><FaKey aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-otp" name="otp" inputMode={challenge ? "text" : "numeric"} autoComplete="one-time-code" type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={challenge ? "Authenticator or recovery code" : "Enter the 6-digit code"} className="text-input w-full pl-10" required disabled={loading} /></div></div><button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Verifying..." : "Verify and sign in"}</button></form>}
           <div className="mt-6 flex items-center justify-between gap-4 font-geist text-body-sm"><Link to="/forgot-password" className="text-link font-medium transition-colors hover:text-link-deep">Forgot password?</Link><Link to="/register" className="text-link font-medium transition-colors hover:text-link-deep">Create account</Link></div>
           <p className="mt-10 border-t border-hairline pt-5 font-geist text-body-sm text-mute">Your session is protected with secure token-based authentication.</p>
         </main>

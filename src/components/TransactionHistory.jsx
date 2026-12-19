@@ -1,4 +1,6 @@
-function TransactionHistory({ transactions, accounts }) {
+import { Link } from "react-router-dom";
+
+function TransactionHistory({ transactions, accounts, unusual = [] }) {
   const accountIds = new Set(accounts.map((account) => account._id));
   const formatCurrency = (amount) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(amount) || 0);
 
@@ -18,14 +20,19 @@ function TransactionHistory({ transactions, accounts }) {
         <div className="space-y-3">
           {transactions.map((transaction) => {
             const outgoing = accountIds.has(transaction.fromAccount);
+            const internal = outgoing && accountIds.has(transaction.toAccount);
             return (
               <div key={transaction._id} className="ledger-row bg-canvas/40 px-3 py-3">
                 <div className="min-w-0">
-                  <p className="truncate font-geist text-body-sm text-ink">{outgoing ? "Transfer sent" : "Transfer received"}</p>
+                  <p className="truncate font-geist text-body-sm text-ink">{internal ? "Between accounts" : outgoing ? transaction.category || "Transfer sent" : "Received"}
+                    {transaction.description && ` · ${transaction.description}`}</p>
+                  {unusual.includes(transaction._id) && <p className="text-body-sm text-mute">Unusually large transfer</p>}
                   <p className="truncate font-geist text-body-sm text-mute">{new Date(transaction.createdAt).toLocaleDateString()} · {transaction.status}</p>
+                  {transaction.status === "COMPLETED" && <Link to="/banking" state={{ transaction: transaction._id }}
+                    className="text-body-sm text-link underline">Dispute transfer</Link>}
                 </div>
                 <p className={`font-geist font-medium tabular-nums ${outgoing ? "text-error-deep" : "text-cyan"}`}>
-                  {outgoing ? "−" : "+"}
+                  {internal ? "" : outgoing ? "−" : "+"}
                   {formatCurrency(transaction.amount)}
                 </p>
               </div>

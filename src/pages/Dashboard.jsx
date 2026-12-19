@@ -1,3 +1,7 @@
+import { listen } from "../services/live";
+import { Assistant } from "../components/Insights";
+import useRequestKey from "../services/useRequestKey";
+import CashFlow from "../components/CashFlow";
 import { Waves } from "../components/CardArt";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -17,8 +21,13 @@ function formatCurrency(amount, currency) {
 }
 
 function Dashboard() {
+  const requestKey = useRequestKey();
   const [accounts, setAccounts] = useState([]);
   const [balances, setBalances] = useState({});
+  const [analytics, setAnalytics] = useState(null);
+  const [reviewer, setReviewer] = useState(false);
+  const [demo, setDemo] = useState(false);
+  const [payees, setPayees] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -36,18 +45,8 @@ function Dashboard() {
     return totals;
   }, {}), [accounts, balances]);
 
-  const { totalIncoming, totalOutgoing } = useMemo(() => {
-    const accountIds = new Set(accounts.map((account) => account._id));
-    return transactions.reduce((totals, transaction) => {
-      if (transaction.status !== "COMPLETED") return totals;
-      const amount = Number(transaction.amount) || 0;
-      if (accountIds.has(transaction.toAccount)) totals.totalIncoming += amount;
-      if (accountIds.has(transaction.fromAccount)) totals.totalOutgoing += amount;
-      return totals;
-    }, { totalIncoming: 0, totalOutgoing: 0 });
-  }, [transactions, accounts]);
-
-  const netFlow = totalIncoming - totalOutgoing;
+  const current = analytics?.months.at(-1);
+  const netFlow = current ? (current.incoming - current.outgoing) / 100 : null;
 
   useEffect(() => {
     if (!token) {
@@ -55,47 +54,56 @@ function Dashboard() {
       return undefined;
     }
     let cancelled = false;
-    const loadAccounts = async () => {
-      setLoading(true);
-      setError("");
+    let timer;
+    let generation = 0;
+    async function refresh(notify = false) {
+      const current = ++generation;
+      const config = { headers: { Authorization: `Bearer ${token}` } };
       try {
-        const res = await api.get("/api/accounts", { headers: { Authorization: `Bearer ${token}` } });
-        const accountsData = Array.isArray(res.data) ? res.data : res.data?.accounts || [];
-        if (cancelled) return;
-        setAccounts(accountsData);
-        if (accountsData.length > 0 && !depositAccountId) {
-          setDepositAccountId(accountsData[0]._id);
-        }
-        const balanceEntries = await Promise.all(accountsData.map(async (account) => {
-          try {
-            const balanceRes = await api.get(`/api/accounts/balance/${account._id}`, { headers: { Authorization: `Bearer ${token}` } });
-            return [account._id, Number(balanceRes.data.balance) || 0];
-          } catch {
-            return [account._id, 0];
-          }
-        }));
-        if (!cancelled) setBalances(Object.fromEntries(balanceEntries));
-        try {
-          const transactionRes = await api.get("/api/transactions", { headers: { Authorization: `Bearer ${token}` } });
-          if (!cancelled) setTransactions(transactionRes.data?.transactions || []);
-        } catch {
-          if (!cancelled) setTransactions([]);
-        }
+        const [accountRes, historyRes, analyticsRes] = await Promise.all([
+          api.get("/api/accounts", config),
+          api.get("/api/transactions", config),
+          api.get("/api/transactions/analytics", config).catch(() => null),
+        ]);
+        if (cancelled || current !== generation) return;
+        const list = accountRes.data.accounts;
+        // Support rolling upgrades where the old API only has per-account balances.
+        const amounts = accountRes.data.balances ?? Object.fromEntries(await Promise.all(
+          list.map(async account => {
+            const { data } = await api.get("/api/accounts/balance/" + account._id, config);
+            return [account._id, data.balance];
+          }),
+        ));
+        if (cancelled || current !== generation) return;
+        setAccounts(list);
+        setBalances(amounts);
+        setDepositAccountId(previous => previous || list[0]?._id || "");
+        setPayees(historyRes.data.payees || []);
+        setTransactions(historyRes.data.transactions);
+        setReviewer(historyRes.data.reviewer === true);
+        setDemo(historyRes.data.demoEnabled === true);
+        setAnalytics(analyticsRes?.data ?? null);
+        setError("");
+        if (notify) setNotice("New account activity. Balances and recent transfers updated.");
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || current !== generation) return;
         if (err.response?.status === 401) {
           localStorage.removeItem("token");
           navigate("/login", { replace: true });
           return;
         }
-        setError("Unable to load your accounts. Please try again.");
+        setError("Couldn’t refresh your accounts. Displayed balances may be out of date.");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && current === generation) setLoading(false);
       }
-    };
-    loadAccounts();
-    return () => { cancelled = true; };
-  }, [navigate, token, depositAccountId]);
+    }
+    refresh();
+    const stop = listen(token, notify => {
+      clearTimeout(timer);
+      timer = setTimeout(() => refresh(notify), 300);
+    });
+    return () => { cancelled = true; clearTimeout(timer); stop(); };
+  }, [navigate, token]);
 
   const createAccount = async () => {
     setCreating(true);
@@ -132,7 +140,7 @@ function Dashboard() {
         {
           accountId: depositAccountId,
           amount: Number(depositAmount),
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: requestKey(depositAccountId, Number(depositAmount)),
         },
         { headers: { Authorization: `Bearer ${token}` } },
       );
@@ -155,7 +163,7 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen dashboard-shell">
-      <Navbar />
+      <Navbar reviewer={reviewer} />
       <main id="main-content" tabIndex={-1} className="container-responsive py-6 sm:py-8 lg:py-12">
         <header id="overview" className="mb-8 flex scroll-mt-24 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -201,37 +209,21 @@ function Dashboard() {
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-geist text-body-sm text-white/80">Net flow</span>
                   <span className={`font-geist text-xl font-medium ${netFlow >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                    {netFlow >= 0 ? "+" : "−"}{formatCurrency(Math.abs(netFlow), "INR")}
+                    {current ? formatCurrency(netFlow, "INR") : "—"}
                   </span>
                 </div>
-                <p className="mt-2 font-geist text-body-sm text-white/70">{loading ? "Loading recent activity" : "Completed transfers in latest activity"}</p>
+                <p className="mt-2 font-geist text-body-sm text-white/70">{loading ? "Loading recent activity" : "This month · excluding funding"}</p>
               </div>
             </div>
           </div>
         </section>
 
-        <section aria-label="Recent transfer summary" className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <div className="stat-card">
-            <p className="label">Incoming · completed transfers</p>
-            <p className="value">{loading ? "—" : formatCurrency(totalIncoming, "INR")}</p>
-            <div className="trend"><span className="h-2 w-2 rounded-full bg-cyan-500" aria-hidden="true" />Latest 50 records</div>
-          </div>
-          <div className="stat-card">
-            <p className="label">Outgoing · completed transfers</p>
-            <p className="value">{loading ? "—" : formatCurrency(totalOutgoing, "INR")}</p>
-            <div className="trend"><span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />Latest 50 records</div>
-          </div>
-          <div className="stat-card">
-            <p className="label">Recent transfers</p>
-            <p className="value">{loading ? "—" : transactions.length}</p>
-            <div className="trend"><span className="h-2 w-2 rounded-full bg-link" aria-hidden="true" />Most recent records</div>
-          </div>
-        </section>
+        {!loading && accounts.length > 0 && <><CashFlow data={analytics} /><Assistant token={token} analytics={analytics} /></>}
 
         {error && <div role="alert" className="mt-6 bg-error-deep/10 border border-error text-error rounded-sm px-4 py-3 font-geist text-body-sm">{error}</div>}
         {notice && <div role="status" className="mt-6 bg-cyan-soft border border-cyan text-ink rounded-sm px-4 py-3 font-geist text-body-sm">{notice}</div>}
 
-        {accounts.length > 0 && (
+        {demo && accounts.length > 0 && (
           <div className="mb-8 feature-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -293,8 +285,8 @@ function Dashboard() {
 
         {!loading && accounts.length > 0 && (
           <div id="activity" className="mt-10 grid gap-8 scroll-mt-24 xl:grid-cols-[1.2fr_0.8fr]">
-            <TransferPanel accounts={accounts} token={token} onComplete={() => window.location.reload()} />
-            <TransactionHistory transactions={transactions} accounts={accounts} />
+            <TransferPanel payees={payees} accounts={accounts} token={token} onComplete={() => window.location.reload()} />
+            <TransactionHistory transactions={transactions} unusual={analytics?.months.flatMap(m => m.unusual)} accounts={accounts} />
           </div>
         )}
       </main>
