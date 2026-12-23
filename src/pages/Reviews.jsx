@@ -1,3 +1,5 @@
+import WorkspaceHeader from "../components/WorkspaceHeader";
+import { FiInbox, FiActivity, FiShare2, FiSliders, FiBarChart2, FiRefreshCw, FiChevronDown, FiDownload, FiClock } from "react-icons/fi";
 import ScreeningReport from "../components/ScreeningReport";
 import Network from "../components/Network";
 import InvestigationLab from "../components/InvestigationLab";
@@ -5,10 +7,14 @@ import ActivityLab from "../components/ActivityLab";
 import PaymentStream from "../components/PaymentStream";
 import { listen } from "../services/live";
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import ThemeToggle from "../components/ThemeToggle";
+import { Navigate } from "react-router-dom";
+
 import api from "../services/api";
 
+const tools = [
+  ["Case queue", FiInbox], ["Live payments", FiActivity], ["Network", FiShare2],
+  ["Labs", FiSliders], ["Reports", FiBarChart2],
+];
 const labels = { OPEN: "Needs review", SUSPICIOUS: "Suspicious", CLEARED: "Cleared" };
 const money = value => (value / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" });
 const date = value => new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -161,10 +167,10 @@ function Explanation({ row }) {
   </div>;
 }
 
-function Case({ row, submit, busy }) {
-  const [reason, setReason] = useState("");
+function Case({ row, submit, busy, reason, setReason }) {
+  const [decision, setDecision] = useState("");
   return (
-    <div className="border-t border-hairline p-5">
+    <div className="case-review border-t border-hairline p-5">
       <p className="break-all text-body-sm text-mute">Transfer {row._id} · Model {row.version.slice(0, 8)}</p>
       <p className="mt-3">The amount was {row.medianRatio.toFixed(2)}× the median and {row.thirdLargestRatio.toFixed(2)}× the third-largest of {row.historySize} earlier outgoing transfers.</p>
       <p className="mt-1 text-body-sm text-mute">The model flagged an unusual amount. Reviewing it does not change the payment.</p>
@@ -177,32 +183,43 @@ function Case({ row, submit, busy }) {
       </ol>}
       <label className="mt-4 block text-body-sm">Review reason
         <textarea className="text-input mt-2 w-full" maxLength={500} rows={2} value={reason}
-          disabled={busy} onChange={e => setReason(e.target.value)} placeholder="Record the evidence for this decision" />
+          disabled={busy} onChange={e => { setReason(e.target.value); setDecision(""); }} placeholder="Record the evidence for this decision" />
       </label>
-      <div className="mt-3 flex flex-wrap gap-3">
+      {decision ? (
+        <div className="case-confirm">
+          <p role="status">Move transfer …{row._id.slice(-8)} to <strong>{labels[decision]}</strong> with this reason?</p>
+          <button className={button} disabled={busy} onClick={() => setDecision("")}>Cancel</button>
+          <button className="btn-primary-sm" disabled={busy} onClick={() => submit(row, decision, reason)}>Confirm decision</button>
+        </div>
+      ) : <div className="mt-3 flex flex-wrap gap-3">
         {(row.status === "OPEN" ? ["CLEARED", "SUSPICIOUS"] : ["OPEN"]).map(status =>
           <button key={status} disabled={busy || !reason.trim()} className={status === "SUSPICIOUS" ? button : "btn-primary-sm disabled:opacity-50"}
-            onClick={() => submit(row, status, reason)}>{{ OPEN: "Reopen", CLEARED: "Mark cleared", SUSPICIOUS: "Mark suspicious" }[status]}</button>)}
-      </div>
+            onClick={() => setDecision(status)}>{{ OPEN: "Reopen", CLEARED: "Mark cleared", SUSPICIOUS: "Mark suspicious" }[status]}</button>)}
+      </div>}
     </div>
   );
 }
 
 function waitingTime(asOf, openedAt) {
-  const hours = Math.floor((Date.parse(asOf) - Date.parse(openedAt)) / 3600000);
+  const hours = Math.floor((new Date(asOf) - new Date(openedAt)) / 3600000);
   return hours >= 1 ? hours + "h" : "under 1h";
 }
 
 export default function Reviews() {
   const token = localStorage.getItem("token");
   const [data, setData] = useState(null);
+  // Keep notes local to this page and the version of the case being reviewed.
+  const [drafts, setDrafts] = useState({});
+  function saveDraft(row, reason) {
+    setDrafts(previous => ({ ...previous, [row._id]: { revision: row.revision, reason } }));
+  }
   const [status, setStatus] = useState("OPEN");
   const [hours, setHours] = useState(0);
   const [order, setOrder] = useState("newest");
   const [page, setPage] = useState(1);
   const [newCases, setNewCases] = useState(false);
-  const [network, showNetwork] = useState(false);
-  const [lab, showLab] = useState("");
+  const [tool, setTool] = useState("Case queue");
+  const [lab, showLab] = useState("investigation");
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -249,6 +266,7 @@ export default function Reviews() {
   }
 
   function showNewCases() {
+    setTool("Case queue");
     setHours(0);
     setOrder("newest");
     reload("OPEN", 1);
@@ -263,6 +281,7 @@ export default function Reviews() {
 
   const decide = (row, next, reason) => run(async () => {
     await api.post("/api/reviews/" + row._id + "/decision", { status: next, reason, revision: row.revision }, { headers });
+    saveDraft(row, "");
     setMessage("Decision saved. Transfer moved to " + labels[next] + ".");
     reload(status, data.rows.length === 1 && page > 1 ? page - 1 : page);
   });
@@ -281,29 +300,14 @@ export default function Reviews() {
   const waiting = status === "OPEN" ? data?.waiting : null;
   const total = waiting?.counts[hours] ?? counts[status] ?? 0;
   return (
-    <main id="main-content" className="container-responsive min-h-screen py-8 font-geist text-ink">
-      <div className="flex items-center justify-between"><Link to="/dashboard" className="text-link">← Dashboard</Link><ThemeToggle /></div>
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-        <div><p className="section-eyebrow">Operations</p><h1 className="mt-1 text-3xl font-medium">Transfer reviews</h1></div>
-        <div className="flex flex-wrap gap-2">
-          <button className={button} disabled={busy} onClick={() => { setMessage(""); reload(); }}>Refresh</button>
-          <button className={button} disabled={busy || !data} aria-expanded={network}
-            onClick={() => showNetwork(value => !value)}>{network ? "Hide network" : "Explore network"}</button>
-          <button className={button} disabled={busy || !data} aria-expanded={lab === "stream"}
-            onClick={() => showLab(lab === "stream" ? "" : "stream")}>{lab === "stream" ? "Hide payments" : "Live payments"}</button>
-          <button className={button} disabled={busy || !data} aria-expanded={lab === "investigation"}
-            onClick={() => showLab(lab === "investigation" ? "" : "investigation")}>{lab === "investigation" ? "Hide investigation" : "Investigation lab"}</button>
-          <button className={button} disabled={busy || !data} aria-expanded={lab === "activity"}
-            onClick={() => showLab(lab === "activity" ? "" : "activity")}>{lab === "activity" ? "Hide activity" : "Activity lab"}</button>
-          <button className="btn-primary-sm disabled:opacity-50" disabled={busy || !data} onClick={scan}>Scan up to 25 transfers</button>
-        </div>
-      </div>
-      <p role="status" className="my-3 text-body-sm">{busy ? "Working…" : message || (!data ? "Loading reviews…" : "")}</p>
-      {data && <Backlog initial={data.monitoring?.queue} token={token} busy={busy} />}
-      {data && lab === "stream" && <PaymentStream token={token} />}
-      {data && lab === "investigation" && <InvestigationLab token={token} />}
-      {data && lab === "activity" && <ActivityLab token={token} />}
-      {data && network && <Network token={token} />}
+    <main className="workspace tools-page reviews-page container-responsive min-h-screen space-y-6 pb-10 text-ink">
+      <WorkspaceHeader reviewer={Boolean(data)} title="Transfer reviews" label="Reviewer tools" selection={tool}
+        tools={data ? tools : null} onSelect={setTool} busy={busy} />
+      {(!data || busy || message) && <div className="review-message">
+        <p role="status">{busy ? "Working…" : message || "Loading reviews…"}</p>
+        {!data && message && <button className={button} onClick={() => { setMessage(""); reload(); }}>Retry</button>}
+      </div>}
+      {!data && !message && <div className="account-skeleton" aria-hidden="true" />}
       {data?.alerts?.length > 0 && <ul role="alert" className="my-4 list-disc rounded-xl bg-link-soft p-5 pl-8 text-body-sm">
         {data.alerts.map(alert => <li key={alert}>{alert}</li>)}
       </ul>}
@@ -311,26 +315,39 @@ export default function Reviews() {
         <button disabled={busy} className="text-link underline" onClick={showNewCases}>Show new cases</button>
       </p>}
       {data && <>
-        <p className="text-body-sm text-mute">{(counts.NORMAL || 0) + (counts.OPEN || 0) + (counts.CLEARED || 0) + (counts.SUSPICIOUS || 0)} scored · {counts.LIMITED || 0} with insufficient history · {counts.EXCLUDED || 0} excluded</p>
-        <section className="feature-card mt-5 overflow-hidden rounded-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex flex-wrap gap-2">
+        {tool === "Live payments" && <PaymentStream token={token} />}
+        {tool === "Network" && <Network token={token} />}
+        {tool === "Labs" && <section>
+          <div role="group" aria-label="Select lab" className="review-labs">
+            <button aria-pressed={lab === "investigation"} onClick={() => showLab("investigation")}>Investigation lab</button>
+            <button aria-pressed={lab === "activity"} onClick={() => showLab("activity")}>Activity lab</button>
+          </div>
+          {lab === "investigation" ? <InvestigationLab token={token} /> : <ActivityLab token={token} />}
+        </section>}
+        <div hidden={tool !== "Case queue"} className="review-queue">
+          <div className="review-toolbar">
+            <h2>Case queue</h2>
+            <button className={button} disabled={busy} onClick={() => { setMessage(""); reload(); }}><FiRefreshCw />Refresh</button>
+            <button className="btn-primary-sm" disabled={busy} onClick={scan}>Scan up to 25 transfers</button>
+          </div>
+          <p className="text-body-sm text-mute">{(counts.NORMAL || 0) + (counts.OPEN || 0) + (counts.CLEARED || 0) + (counts.SUSPICIOUS || 0)} scored · {counts.LIMITED || 0} with insufficient history · {counts.EXCLUDED || 0} excluded</p>
+        <section className="queue-list feature-card mt-5 overflow-hidden rounded-2xl">
+          <div className="queue-filters" role="group" aria-label="Case status">
               {Object.entries(labels).map(([key, name]) => <button key={key} aria-pressed={status === key}
                 disabled={busy} onClick={() => { setMessage(""); reload(key, 1); }}
-                className="rounded-lg px-3 py-2 text-body-sm hover:bg-hairline-soft aria-pressed:bg-link-soft aria-pressed:text-link">
-                {name} · {counts[key] || 0}</button>)}
-            </div>
-            <button className={button} disabled={busy || !(counts.CLEARED || counts.SUSPICIOUS)} onClick={download}>Export feedback</button>
+                data-status={key}>
+                <span>{name}</span><strong>{counts[key] || 0}</strong>
+              </button>)}
           </div>
           {waiting && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline p-4 text-body-sm">
             <label>Time waiting
-              <select className="ml-2 rounded-lg border border-hairline bg-transparent p-2" disabled={busy}
+              <select className="queue-select" disabled={busy}
                 value={hours} onChange={event => { setHours(Number(event.target.value)); reload(status, 1); }}>
                 {[0, 24, 72].map(n => <option key={n} value={n}>{n ? n + "+ hours" : "Any age"} ({waiting.counts[n]})</option>)}
               </select>
             </label>
             <label>Sort by
-              <select className="ml-2 rounded-lg border border-hairline bg-transparent p-2" disabled={busy}
+              <select className="queue-select" disabled={busy}
                 value={order} onChange={event => { setOrder(event.target.value); reload(status, 1); }}>
                 <option value="newest">Newest transfer</option>
                 <option value="oldest">Longest waiting</option>
@@ -338,17 +355,23 @@ export default function Reviews() {
             </label>
             <p className="basis-full text-mute">{total} matching · Waiting since opening or reopening · As of {date(waiting.asOf)}</p>
           </div>}
-          {!data.rows.length && <p className="border-t border-hairline p-6 text-mute">{waiting && hours
-            ? "No cases on this page match the selected waiting time." : "No cases in this queue."}</p>}
+          {!data.rows.length && <div className="queue-empty">
+            <FiInbox aria-hidden="true" />
+            <p>{waiting && hours ? "No cases match this waiting time." : "No cases in this queue."}</p>
+            {waiting && hours > 0 && <button disabled={busy} onClick={showNewCases}>Show all open cases</button>}
+          </div>}
           {data.rows.map(row => <details key={row._id} className="border-t border-hairline">
-            <summary className="cursor-pointer p-5 hover:bg-hairline-soft">
-              <strong className="tabular-nums">{money(row.amountPaise)}</strong>
-              {waiting && row.openedAt && <span className="ml-2 text-body-sm text-link" title={date(row.openedAt)}>
-                Waiting {waitingTime(waiting.asOf, row.openedAt)}
+            <summary className="case-summary">
+              <strong>{money(row.amountPaise)}</strong>
+              <span>…{row._id.slice(-8)} · {date(row.transferredAt)}</span>
+              {waiting && row.openedAt && <span className="case-age" title={date(row.openedAt)}>
+                <FiClock aria-hidden="true" /> Waiting {waitingTime(waiting.asOf, row.openedAt)}
               </span>}
-              <span className="ml-2 text-body-sm text-mute">…{row._id.slice(-8)} · {date(row.transferredAt)}</span>
+              <FiChevronDown aria-hidden="true" />
             </summary>
-            <Case row={row} busy={busy} submit={decide} />
+            <Case row={row} busy={busy} submit={decide}
+              reason={drafts[row._id]?.revision === row.revision ? drafts[row._id]?.reason ?? "" : ""}
+              setReason={text => saveDraft(row, text)} />
           </details>)}
           {(page > 1 || total > 15) && <div className="flex items-center justify-between p-4">
             <button disabled={busy || page === 1} className={button} onClick={() => reload(status, page-1)}>Previous</button>
@@ -356,11 +379,21 @@ export default function Reviews() {
             <button disabled={busy || page*15 >= total} className={button} onClick={() => reload(status, page+1)}>Next</button>
           </div>}
         </section>
+        <div className="review-toolbar review-export">
+          <button className={button} disabled={busy || !(counts.CLEARED || counts.SUSPICIOUS)} onClick={download}>
+            <FiDownload />Export feedback
+          </button>
+          <Backlog initial={data.monitoring?.queue} token={token} busy={busy} />
+        </div>
+        </div>
+        {tool === "Reports" && <div className="review-reports">
+        <button className={button} disabled={busy} onClick={() => { setMessage(""); reload(); }}>Refresh reports</button>
         <Inference stats={data.inference} metrics={data.metrics} />
         <Monitoring state={data.monitoring} />
         <ScreeningReport state={data.monitoring} />
         <AssistantUsage stats={data.assistant} />
         <Benchmark metrics={data.metrics} />
+        </div>}
       </>}
     </main>
   );

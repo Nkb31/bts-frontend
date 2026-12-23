@@ -4,9 +4,13 @@ import useRequestKey from "../services/useRequestKey";
 import CashFlow from "../components/CashFlow";
 import { Waves } from "../components/CardArt";
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import Balance from "../components/Balance";
+import { FiArrowUpRight, FiLayers } from "react-icons/fi";
 import { FaUniversity } from "react-icons/fa";
 import AccountCard from "../components/AccountCard";
+import Notifications from "../components/Notifications";
+import DashboardTour, { FirstSteps } from "../components/DashboardTour";
 import Navbar from "../components/Navbar";
 import api from "../services/api";
 import TransferPanel from "../components/TransferPanel";
@@ -24,8 +28,11 @@ function Dashboard() {
   const [requestKey, resetKey] = useRequestKey();
   const [revision, refresh] = useState({ notify: false });
   const refreshAccounts = () => refresh({ notify: false });
+  const [username, setUsername] = useState("");
+  const [hidden, setHidden] = useState(() => localStorage.getItem("hideBalances") === "true");
   const [accounts, setAccounts] = useState([]);
   const [balances, setBalances] = useState({});
+  const [goals, setGoals] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [reviewer, setReviewer] = useState(false);
   const [demo, setDemo] = useState(false);
@@ -40,6 +47,14 @@ function Dashboard() {
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [notice, setNotice] = useState("");
   const navigate = useNavigate();
+  const [source, setSource] = useState("");
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (loading || !hash) return;
+    const section = document.getElementById(hash.slice(1));
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView();
+  }, [loading, hash, key]);
   const token = localStorage.getItem("token");
 
   const active = accounts.filter(a => a.status === "Active" && a.currency === "INR");
@@ -48,6 +63,20 @@ function Dashboard() {
     totals[currency] = (totals[currency] || 0) + (Number(balances[account._id]) || 0);
     return totals;
   }, {}), [accounts, balances]);
+
+  // Load goal metadata separately so planning forecasts never delay account access.
+  useEffect(() => {
+    if (!token || hidden) return;
+    const controller = new AbortController();
+    api.get("/api/plans", { signal: controller.signal, headers: { Authorization: `Bearer ${token}` } })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setGoals(data.goals || []);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setGoals([]);
+      });
+    return () => controller.abort();
+  }, [token, hidden]);
 
   const current = analytics?.months.at(-1);
   const netFlow = current ? (current.incoming - current.outgoing) / 100 : null;
@@ -87,7 +116,9 @@ function Dashboard() {
           }),
         ));
         if (signal.aborted) return;
+        setUsername(accountRes.data.username?.trim().split(/\s+/)[0] || "");
         setAccounts(list);
+        setSource(previous => previous || list.find(a => a.status === "Active" && a.currency === "INR")?._id || "");
         setBalances(amounts);
         setDepositAccountId(previous => previous || list.find(a => a.status === "Active" && a.currency === "INR")?._id || "");
         setPayees(historyRes.data.payees || []);
@@ -168,46 +199,51 @@ function Dashboard() {
     }
   };
 
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const topCategory = Object.entries(current?.categories ?? {}).sort((a,b) => b[1] - a[1])[0];
+
   if (!token) return <Navigate to="/login" replace />;
 
   return (
     <div className="min-h-screen dashboard-shell">
-      <Navbar reviewer={reviewer} />
+      <Navbar hasAccounts={accounts.length > 0} reviewer={reviewer} canSend={active.length > 0}>
+        {!loading && (!refreshFailed || accounts.length > 0) && <Notifications
+          transactions={transactions} accounts={accounts} hidden={hidden} stale={refreshFailed} />}
+      </Navbar>
       <main id="main-content" tabIndex={-1} className="container-responsive py-6 sm:py-8 lg:py-12">
         <header id="overview" className="mb-8 flex scroll-mt-24 flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="section-eyebrow mb-2">Personal banking</p>
-            <h1 className="font-geist font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink">Account overview</h1>
-            <p className="mt-2 font-geist text-body-md text-body">Manage your accounts and keep your money moving.</p>
+            <h1 key={username} className="font-geist font-medium text-3xl sm:text-4xl lg:text-5xl tracking-tight text-ink">{username ? greeting + ", " + username : "Account overview"}</h1>
+            <p className="mt-2 font-geist text-body-md text-body">{accounts.length > 0 && topCategory && !hidden && !refreshFailed
+              ? topCategory[0] + " is your largest outgoing category this month at " + formatCurrency(topCategory[1] / 100, "INR") + "."
+              : "View your accounts, transfers and monthly cash flow."}</p>
           </div>
-          <button onClick={createAccount} disabled={creating || loading || refreshFailed} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
+          <div className="overview-actions">
+            {!loading && !refreshFailed && <DashboardTour username={username} hasAccounts={accounts.length > 0} canSend={active.length > 0} demo={demo} />}
+            {(accounts.length > 0 || loading) && <button onClick={createAccount} disabled={creating || loading || refreshFailed} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
             {creating ? "Creating account..." : "Create account"}
-          </button>
+          </button>}
+          </div>
         </header>
 
         {refreshFailed && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error p-4">
           Balances may be out of date. We couldn’t refresh your accounts.
           <button type="button" className="btn-ghost-sm" onClick={refreshAccounts}>Retry</button>
         </div>}
-        <section className="hero-card relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:p-10">
+        {!loading && !refreshFailed && <FirstSteps accounts={accounts} transactions={transactions} demo={demo} canSend={active.length > 0} />}
+        {(loading || accounts.length > 0) && <section className="hero-card relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:p-10">
           <Waves />
           <div className="relative grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
             <div>
-              <p className="font-geist text-body-sm text-white/70">Total balance</p>
-              {Object.entries(totalsByCurrency).length > 0 ? (
-                <div className="mt-3 space-y-2">
-                  {Object.entries(totalsByCurrency).map(([currency, total]) => (
-                    <p key={currency} className="font-geist text-3xl font-medium tracking-tight text-white sm:text-4xl lg:text-5xl">
-                      {formatCurrency(total, currency)}
-                    </p>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 font-geist text-3xl font-medium tracking-tight text-white sm:text-4xl lg:text-5xl">—</p>
-              )}
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-geist text-body-sm text-white/80">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-                Across your accounts
+              <Balance hidden={hidden} onToggle={() => {
+                localStorage.setItem("hideBalances", String(!hidden));
+                setHidden(!hidden);
+              }} loading={loading} amounts={Object.entries(totalsByCurrency).map(([currency,total]) => formatCurrency(total, currency))} />
+              <div className="balance-actions">
+                {active.length > 0 && <a href="#transfer-heading"><FiArrowUpRight /> Send money</a>}
+                <a href="#accounts"><FiLayers /> Accounts</a>
               </div>
             </div>
 
@@ -221,15 +257,15 @@ function Dashboard() {
               <div className="mini-panel">
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-geist text-body-sm text-white/80">Net flow</span>
-                  <span className={`font-geist text-xl font-medium ${netFlow >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                    {current ? formatCurrency(netFlow, "INR") : "—"}
+                  <span className={`font-geist text-xl font-medium ${hidden ? "text-white" : netFlow >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                    {hidden ? "••••••" : current ? formatCurrency(netFlow, "INR") : "—"}
                   </span>
                 </div>
                 <p className="mt-2 font-geist text-body-sm text-white/70">{loading ? "Loading recent activity" : "This month · excluding funding"}</p>
               </div>
             </div>
           </div>
-        </section>
+        </section>}
 
         {!loading && accounts.length > 0 && <><CashFlow data={analytics} /><Assistant token={token} analytics={analytics} /></>}
 
@@ -237,7 +273,7 @@ function Dashboard() {
         {notice && <div role="status" className="mt-6 bg-cyan-soft border border-cyan text-ink rounded-sm px-4 py-3 font-geist text-body-sm">{notice}</div>}
 
         {demo && active.length > 0 && (
-          <div className="mb-8 feature-card rounded-2xl p-5 sm:p-6">
+          <div id="funding" tabIndex={-1} className="mb-8 feature-card rounded-2xl p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="section-eyebrow mb-2">Add funds</p>
@@ -266,7 +302,7 @@ function Dashboard() {
           </div>
         )}
 
-        <div id="accounts" className="scroll-mt-24">
+        <div id="accounts" tabIndex={-1} className="scroll-mt-24">
           <div className="mb-4 flex items-end justify-between">
             <div>
               <p className="section-eyebrow mb-2">Portfolio</p>
@@ -275,9 +311,8 @@ function Dashboard() {
             <span className="text-body-sm text-mute">{accounts.length} {accounts.length === 1 ? "account" : "accounts"}</span>
           </div>
           {loading ? (
-            <div className="feature-card text-center py-12">
-              <div className="mb-4 inline-block h-8 w-8 motion-safe:animate-spin rounded-full border-2 border-ink border-t-transparent" />
-              <p className="font-geist text-body-md text-mute">Loading your accounts...</p>
+            <div role="status" aria-label="Loading accounts" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[1,2,3].map(i => <div key={i} className="account-skeleton" />)}
             </div>
           ) : refreshFailed && !accounts.length ? (
             <p className="feature-card">Account list unavailable.</p>
@@ -286,24 +321,27 @@ function Dashboard() {
               <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-hairline-soft text-mute" aria-hidden="true">
                 <FaUniversity className="text-2xl" />
               </div>
-              <p className="mb-4 font-geist text-body-md text-mute">No accounts yet</p>
-              <p className="mb-6 font-geist text-body-sm text-mute">Create your first bank account to get started</p>
-              <button onClick={createAccount} disabled={creating} className="btn-primary-sm disabled:opacity-50">{creating ? "Creating..." : "Create Your First Account"}</button>
+              <p className="mb-4 font-geist text-body-md text-mute">Your first account starts here</p>
+              <p className="mb-6 font-geist text-body-sm text-mute">Create an account to get an ID you can share to receive transfers.</p>
+              <button onClick={createAccount} disabled={creating} className="btn-primary disabled:opacity-50">{creating ? "Creating..." : "Create first account"}</button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">
               {accounts.map((account) => (
-                <AccountCard key={account._id} account={account} balance={balances[account._id] ?? 0} />
+                <AccountCard goal={hidden || refreshFailed ? null : goals.find(g => g.account === account._id)} onSend={active.includes(account) ? () => {
+                  setSource(account._id);
+                  navigate("#transfer-heading");
+                } : undefined} hidden={hidden} key={account._id} account={account} balance={balances[account._id] ?? 0} />
               ))}
             </div>
           )}
         </div>
 
         {!loading && accounts.length > 0 && (
-          <div id="activity" className="mt-10 grid gap-8 scroll-mt-24 xl:grid-cols-[1.2fr_0.8fr]">
-            {active.length ? <TransferPanel payees={payees} accounts={active} token={token} onComplete={refreshAccounts} /> :
+          <div id="activity" tabIndex={-1} className="mt-10 grid items-start gap-8 scroll-mt-24 xl:grid-cols-[1.2fr_0.8fr]">
+            {active.length ? <TransferPanel balances={hidden || refreshFailed || loading ? null : balances} source={source} setSource={setSource} payees={payees} accounts={active} token={token} onComplete={refreshAccounts} /> :
               <p className="feature-card self-start">You need an active INR account to send a transfer.</p>}
-            <TransactionHistory transactions={transactions} unusual={analytics?.months.flatMap(m => m.unusual)} accounts={accounts} />
+            <TransactionHistory hidden={hidden} transactions={transactions} unusual={analytics?.months.flatMap(m => m.unusual)} accounts={accounts} />
           </div>
         )}
       </main>

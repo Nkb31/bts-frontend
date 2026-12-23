@@ -5,11 +5,14 @@ const names = { outgoing: "Outgoing", incoming: "Incoming", net: "Net flow" };
 const label = month => new Date(month + "-01T00:00Z").toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
 
 function Range({ name, value, actual }) {
+  const width = value.high - value.low;
+  const marker = width > 0 ? Math.min(100, Math.max(0, (value.estimate - value.low) / width * 100)) : 50;
   const exceeded = name !== "net" && actual > value.estimate;
   return <div className="min-w-0 border-l-2 border-link pl-3">
     <h3 className="font-medium">{names[name]}</h3>
     <p className="mt-1 text-lg font-medium tabular-nums">{money(value.estimate)}</p>
-    <p>{money(value.low)} to {money(value.high)}</p>
+    <div className="forecast-band" aria-hidden="true"><span style={{ left: marker + "%" }} /></div>
+    <p className="flex flex-wrap justify-between gap-1"><span>Low {money(value.low)}</span><span>High {money(value.high)}</span></p>
     <p className="mt-1 text-mute">{(100 * value.coverage).toFixed(1)}% coverage in testing</p>
     {exceeded && <p className="mt-2">Already at {money(actual)}, above the {actual > value.high ? "upper estimate" : "forecast"}.</p>}
   </div>;
@@ -43,13 +46,14 @@ function Scenario({ row, previous }) {
 }
 
 export default function Outlook({ data }) {
-  const [index, select] = useState(4);
+  const [selected, select] = useState(null);
   const { history, ranges, pattern, budget } = data;
   if (!history?.length) return null;
   if (!history.some(m => m.outgoing || m.incoming)) return <section className="feature-card rounded-2xl p-5 text-body-sm">
     <h2 className="text-heading-lg font-medium">Cash flow outlook</h2>
     <p className="mt-2 text-mute">Your chart will appear after a completed month with external transfers. Forecast ranges need five months of outgoing activity.</p>
   </section>;
+  const index = Math.min(selected ?? history.length - 1, history.length - 1);
   const row = history[index];
   const peak = Math.max(1, ...history.flatMap(m => [m.incoming, m.outgoing]));
   const room = budget && data.forecast != null ? budget.limit - Math.max(data.forecast, data.spent) : null;
@@ -71,7 +75,7 @@ export default function Outlook({ data }) {
       <div className="min-w-0">
         <h3 className="font-medium">Completed months{pattern && " · " + pattern + " spending"}</h3>
         <p className="mt-1 text-mute">Select a month. Incoming and outgoing exclude funding and transfers between your accounts.</p>
-        <div className="mt-4 grid grid-cols-5 gap-1">
+        <div className="outlook-months mt-4 grid gap-1" style={{ gridTemplateColumns: "repeat(" + history.length + ", minmax(0, 1fr))" }}>
           {history.map((m,i) => <button key={m.month} aria-pressed={index === i} onClick={() => select(i)}
             aria-label={label(m.month) + ", incoming " + money(m.incoming) + ", outgoing " + money(m.outgoing)}
             className="rounded-lg py-2 text-xs aria-pressed:bg-link-soft aria-pressed:text-link">
@@ -79,7 +83,7 @@ export default function Outlook({ data }) {
               <span className="w-1/4 max-w-5 rounded-t bg-cyan-500" style={{ height: m.incoming / peak * 100 + "%" }} />
               <span className="w-1/4 max-w-5 rounded-t bg-amber-500" style={{ height: m.outgoing / peak * 100 + "%" }} />
             </span>
-            <span className="mt-2 block">{label(m.month)}</span>
+            <span className="mt-2 block">{label(m.month).split(" ")[0]}</span>
           </button>)}
         </div>
         <div className="mt-4 space-y-1 tabular-nums" aria-live="polite">

@@ -5,7 +5,7 @@
 .brand { gap:9px; font-size:26px; font-weight:670; letter-spacing:-.05em }
 .landing-shell {
   overflow:clip;
-  background:radial-gradient(ellipse at 76% 35%, #7354ee18, transparent 45%), var(--color-canvas);
+  background:radial-gradient(ellipse at 76% 35%, #268bfa18, transparent 45%), var(--color-canvas);
 }
 .landing-shell > :is(header,main,footer) {
   width:min(1200px,88%);
@@ -65,7 +65,7 @@ dialog {
   padding:32px; width:min(92%,440px); border:1px solid var(--color-hairline); border-radius:22px;
 }
 dialog::backdrop { background:#040413aa; backdrop-filter:blur(6px) }
-dialog button { float:right; padding:12px; font-size:20px; margin:-6px }
+.landing-shell dialog button { float:right; padding:12px; font-size:20px; margin:-6px }
 dialog h2 { font-size:26px; letter-spacing:-.04em; font-weight:550 }
 dialog ol { margin:24px 0; padding-left:22px; list-style:decimal; color:var(--color-body) }
 dialog li { padding-left:6px; margin-block:14px }
@@ -77,7 +77,7 @@ dialog li::marker { color:var(--color-link) }
   place-items:center;
   aspect-ratio:1.25;
   isolation:isolate;
-  background:radial-gradient(ellipse closest-side,#7454fb59,transparent);
+  background:radial-gradient(ellipse closest-side,#238bff59,transparent);
 }
 .orbit {
   position:absolute;
@@ -91,8 +91,8 @@ dialog li::marker { color:var(--color-link) }
 .orbit:nth-child(3) { width:124%; height:49%; rotate:-17deg }
 .orbit::after {
   content:""; position:absolute; top:50%; left:0; translate:-50% -50%;
-  width:8px; height:8px; border-radius:100%; background:#eeeaff;
-  box-shadow:0 0 5px 2px #b29aff,0 0 22px 5px #885bff;
+  width:8px; height:8px; border-radius:100%; background:#fff2cf;
+  box-shadow:0 0 5px 2px #79caff,0 0 22px 5px #228aff;
 }
 .orbit:first-child::after { left:100% }
 .orbit:nth-child(2)::after { left:50%; top:100% }
@@ -105,10 +105,10 @@ dialog li::marker { color:var(--color-link) }
   overflow:hidden;
   color:white;
   background:
-    linear-gradient(132deg,#494561,#1d1d35 33%,#101022 63%,#3e3968) padding-box,
-    linear-gradient(140deg,#fff,#847daa 40%,#38344f 61%,#cccaff) border-box;
+    linear-gradient(132deg,#305984,#123557 33%,#07172e 63%,#135185) padding-box,
+    linear-gradient(140deg,#fff,#85a8cb 40%,#234975 61%,#c3e4ff) border-box;
   border:1.5px solid transparent;
-  box-shadow:0 2px #8c88b4,0 5px #24213f,0 38px 50px -20px #060412bd,0 0 75px #8057ff4a;
+  box-shadow:0 2px #8baac4,0 5px #102841,0 38px 50px -20px #060412bd,0 0 75px #0a8aff4a;
   transition:transform .8s cubic-bezier(.2,.8,.2,1);
 }
 .waves { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }

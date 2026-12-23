@@ -7,7 +7,7 @@ const errorContent = {
     title: "Please sign in to continue",
     description: "Your session may have expired. Sign in again to access this page.",
     action: "Go to sign in",
-    destination: "/",
+    destination: "/login",
   },
   403: {
     eyebrow: "Access restricted",
@@ -72,7 +72,7 @@ function ErrorPage({ status = 404 }) {
               </button>
             )}
             {status !== 404 && (
-              <Link to="/login" className="btn-ghost-sm w-full sm:w-auto justify-center">
+              <Link to="/" className="btn-ghost-sm w-full sm:w-auto justify-center">
                 Go home
               </Link>
             )}

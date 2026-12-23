@@ -1,36 +1,47 @@
-import { Waves } from "./CardArt";
-import Brand from "./Brand";
+import AuthLayout from "./AuthLayout";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaKey } from "react-icons/fa";
+import { FiArrowRight, FiShield, FiMail, FiLock, FiEye, FiEyeOff, FiKey } from "react-icons/fi";
 import api from "../services/api";
-import ThemeToggle from "./ThemeToggle";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState("");
   const [otp, setOtp] = useState("");
+  const [unverified, setUnverified] = useState(false);
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const changeAccount = () => {
+    setRequiresOtp(false);
+    setChallenge("");
+    setOtp("");
+    setEmail("");
+    setError("");
+    setNotice("");
+  };
   const handleSubmit = async (event) => {
     event.preventDefault(); setError(""); setNotice(""); setLoading(true);
+    setUnverified(false);
     try {
       const res = await api.post("/api/auth/login", { email, password });
       if (res.data.requiresOtp) {
         setChallenge(res.data.challenge || "");
+        setPassword("");
+        setShowPassword(false);
         setRequiresOtp(true);
         setNotice(res.data.message || "Enter the login code sent to your email.");
         return;
       }
       if (!res.data.token) throw new Error("Login did not return an authentication token.");
+      try { sessionStorage.removeItem("bts.readPayments"); } catch { /* Storage unavailable. */ }
       localStorage.setItem("token", res.data.token); navigate("/dashboard");
     }
-    catch (err) { setError(err.response?.data?.message || "Login failed. Please try again."); }
+    catch (err) { setUnverified(err.response?.status === 403); setError(err.response?.data?.message || "Login failed. Please try again."); }
     finally { setLoading(false); }
   };
   const verifyOtp = async (event) => {
@@ -38,35 +49,32 @@ export default function Login() {
     try {
       const res = await api.post("/api/auth/login/verify-otp", { email, otp, challenge });
       if (!res.data.token) throw new Error("Login did not return an authentication token.");
+      try { sessionStorage.removeItem("bts.readPayments"); } catch { /* Storage unavailable. */ }
       localStorage.setItem("token", res.data.token); navigate("/dashboard");
     } catch (err) { setError(err.response?.data?.message || err.message || "Could not verify the login code."); }
     finally { setLoading(false); }
   };
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden auth-shell p-4 sm:p-6 lg:p-8">
-      <div className="fixed right-4 top-4 z-10 sm:right-6 sm:top-6"><ThemeToggle /></div>
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-lg border border-hairline bg-canvas-elevated shadow-[0_24px_80px_color-mix(in_srgb,var(--color-ink)_10%,transparent)] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <aside className="hidden relative overflow-hidden lg:flex flex-col justify-between p-10">
-          <Waves />
-          <Brand />
-          <h2 className="relative text-4xl tracking-tight font-medium">Move money<br />with clarity.</h2>
-        </aside>
-        <main id="main-content" tabIndex={-1} className="p-6 sm:p-9 lg:p-12">
-          <Link to="/" className="mb-6 inline-flex min-h-11 items-center rounded-sm font-geist text-body-sm font-medium text-link transition-colors hover:text-link-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link">
-            ← Back to home
-          </Link>
-          <div className="mb-8 lg:mb-10"><div className="mb-5 lg:hidden"><Brand /></div><h1 className="font-geist text-3xl font-medium tracking-tight text-ink sm:text-4xl">Welcome back</h1><p className="mt-2 font-geist text-body-md text-body">Sign in to manage your accounts and transfers.</p></div>
-          {error && <div role="alert" aria-live="assertive" className="mb-6 rounded-sm border border-error bg-error-deep/10 px-4 py-3 font-geist text-body-sm text-error">{error}</div>}
+    <AuthLayout title={requiresOtp ? "Verify your sign-in" : "Welcome back"}
+      subtitle={requiresOtp ? email : "Sign in to manage your accounts and transfers."} error={error}>
+          {unverified && !requiresOtp && <Link className="text-link inline-block mb-5" to="/verify-email">Request a new verification link</Link>}
           {notice && <div role="status" aria-live="polite" className="mb-6 rounded-sm border border-cyan bg-cyan-soft px-4 py-3 font-geist text-body-sm text-ink">{notice}</div>}
           {!requiresOtp ? <form onSubmit={handleSubmit} className="space-y-5" autoComplete="on">
-            <div><label htmlFor="login-email" className="mb-2 block font-geist text-label-sm font-medium text-ink">Email address</label><div className="relative"><FaEnvelope aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-email" name="username" autoComplete="username" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className="text-input w-full pl-10" required disabled={loading} /></div></div>
-            <div><div className="mb-2 flex items-center justify-between"><label htmlFor="login-password" className="block font-geist text-label-sm font-medium text-ink">Password</label></div><div className="relative"><FaLock aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-password" name="password" autoComplete="current-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className="text-input w-full pl-10 pr-10" required disabled={loading} /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-mute transition-colors hover:text-ink" disabled={loading}>{showPassword ? <FaEyeSlash aria-hidden="true" className="text-sm" /> : <FaEye aria-hidden="true" className="text-sm" />}</button></div></div>
-            <button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Signing you in..." : "Sign in"}</button>
-          </form> : <form onSubmit={verifyOtp} className="space-y-5"><div><label htmlFor="login-otp" className="mb-2 block font-geist text-label-sm font-medium text-ink">Login code</label><div className="relative"><FaKey aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-otp" name="otp" inputMode={challenge ? "text" : "numeric"} autoComplete="one-time-code" type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={challenge ? "Authenticator or recovery code" : "Enter the 6-digit code"} className="text-input w-full pl-10" required disabled={loading} /></div></div><button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Verifying..." : "Verify and sign in"}</button></form>}
-          <div className="mt-6 flex items-center justify-between gap-4 font-geist text-body-sm"><Link to="/forgot-password" className="text-link font-medium transition-colors hover:text-link-deep">Forgot password?</Link><Link to="/register" className="text-link font-medium transition-colors hover:text-link-deep">Create account</Link></div>
-          <p className="mt-10 border-t border-hairline pt-5 font-geist text-body-sm text-mute">Your session is protected with secure token-based authentication.</p>
-        </main>
-      </div>
-    </div>
+            <div><label htmlFor="login-email" className="mb-2 block font-geist text-label-sm font-medium text-ink">Email address</label><div className="relative"><FiMail aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-email" name="username" autoComplete="username" type="email" value={email} onChange={e => { setEmail(e.target.value); setUnverified(false); setError(""); }} placeholder="you@example.com" className="text-input w-full pl-10" required disabled={loading} /></div></div>
+            <div><div className="mb-2 flex items-center justify-between"><label htmlFor="login-password" className="block font-geist text-label-sm font-medium text-ink">Password</label>
+              <Link to="/forgot-password" className="text-link text-body-sm font-medium">Forgot password?</Link></div><div className="relative"><FiLock aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-password" name="password" autoComplete="current-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" className="text-input w-full pl-10 pr-12" required disabled={loading} /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="password-toggle" disabled={loading}>{showPassword ? <FiEyeOff aria-hidden="true" className="text-sm" /> : <FiEye aria-hidden="true" className="text-sm" />}</button></div></div>
+            <button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Signing you in..." : <>Sign in <FiArrowRight /></>}</button>
+          </form> : <form key="verify" onSubmit={verifyOtp} className="space-y-5"><div><label htmlFor="login-otp" className="mb-2 block font-geist text-label-sm font-medium text-ink">Login code</label><div className="relative"><FiKey aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-mute text-sm" /><input id="login-otp" autoFocus name="otp" inputMode={challenge ? "text" : "numeric"} autoComplete="one-time-code" type="text" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={challenge ? "Authenticator or recovery code" : "Enter the 6-digit code"} className="text-input w-full pl-10" required disabled={loading} /></div></div><button type="submit" className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={loading}>{loading ? "Verifying..." : "Verify and sign in"}</button></form>}
+          <div className="mt-5 text-center text-body-sm text-body">
+            {requiresOtp ? (
+              <button type="button" className="min-h-11 font-medium text-link" disabled={loading} onClick={changeAccount}>
+                Sign in with another account
+              </button>
+            ) : (
+              <>New to BTS? <Link to="/register" className="inline-flex min-h-11 items-center font-medium text-link">Create account</Link></>
+            )}
+          </div>
+          <p className="flex items-center gap-2 mt-8 border-t border-hairline pt-5 font-geist text-body-sm text-body"><FiShield aria-hidden="true" /> Never share your password or login code.</p>
+    </AuthLayout>
   );
 }

@@ -1,10 +1,14 @@
+import WorkspaceHeader from "../components/WorkspaceHeader";
+import { FiPieChart, FiTrendingUp, FiFileText, FiChevronDown, FiTarget } from "react-icons/fi";
 import StatementReader from "../components/StatementReader";
 import Outlook from "../components/Outlook";
 import HistorySearch from "../components/HistorySearch";
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-import ThemeToggle from "../components/ThemeToggle";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import api from "../services/api";
+
+const tools = [["Budget & goals", FiPieChart], ["Activity", FiTrendingUp], ["Statements", FiFileText]];
+
 
 const money = paise => (paise / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" });
 const monthName = p => new Date(p + "-01").toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -14,16 +18,89 @@ const field = "text-input min-w-0 w-full";
 const title = "text-heading-lg font-medium";
 const options = () => ({ headers: { Authorization: "Bearer " + localStorage.getItem("token") } });
 
-function Meter({ value, target }) {
+function Meter({ value, target, name }) {
   const percent = Math.max(0, value / target * 100);
-  return <div className="my-4 h-2 rounded-full bg-hairline-soft" role="meter" aria-label="Progress"
-    aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(100, Math.round(percent))}>
+  return <div className="my-4 h-2 rounded-full bg-hairline-soft" role="meter" aria-label={name + " progress"}
+    aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(100, Math.floor(percent))}>
     <div className="h-full rounded-full bg-link" style={{ width: Math.min(percent, 100) + "%" }} />
   </div>;
 }
 
-function Target({ id, name, target, onSaved, suggestion, savingGoal = false }) {
+function BudgetSummary({ spent, limit, saved }) {
+  const preview = limit > 0 && limit !== saved;
+  const cap = limit > 0 ? limit : saved;
+  const used = cap ? Math.round(spent / cap * 100) : 0;
+  const over = cap && spent > cap;
+  return (
+    <div className="budget-summary" aria-live="polite" data-over={Boolean(over)}>
+      <div>
+        <span>{preview ? "Preview" : "This month"} · {cap ? over ? "Over budget" : "Remaining" : "Sent"}</span>
+        <strong>{money(cap ? Math.abs(cap - spent) : spent)}</strong>
+        <span>{cap ? money(spent) + " sent of " + money(cap) : "Set a limit to track spending."}</span>
+      </div>
+      {cap > 0 && <div className="budget-ring" aria-label={used + "% of budget used"}>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="43" />
+          <circle cx="50" cy="50" r="43" pathLength="100" strokeDasharray="100"
+            strokeDashoffset={100 - Math.min(100, used)} />
+        </svg>
+        <b>{used > 999 ? "999%+" : used + "%"}</b>
+      </div>}
+    </div>
+  );
+}
+
+function BudgetComparison({ forecast, spent, limit, saved }) {
+  if (!(forecast > 0)) return null;
+  const cap = limit || saved;
+  const scale = Math.max(forecast, spent, cap || 0);
+  const difference = cap - Math.max(forecast, spent);
+  return <div className="budget-compare">
+    <div className="flex flex-wrap justify-between gap-1">
+      <strong>Month-end estimate</strong><span>{money(forecast)}</span>
+    </div>
+    <div className="estimate-track" aria-hidden="true">
+      <i style={{ width: forecast / scale * 100 + "%" }} />
+      <i style={{ width: spent / scale * 100 + "%" }} />
+      {spent >= forecast && <b className="forecast-position" style={{ left: forecast / scale * 100 + "%" }} />}
+      {cap > 0 && <b style={{ left: cap / scale * 100 + "%" }} />}
+    </div>
+    <div className="estimate-key"><span>Sent</span><span>Forecast</span>{cap > 0 && <span>Limit</span>}</div>
+    <p aria-live="polite">
+      {spent > forecast ? "Spending has already passed the estimate. " : ""}
+      {cap > 0 && (spent > cap ? "You’ve exceeded this limit." :
+        difference < 0 ? "The estimate is " + money(-difference) + " over this limit." :
+        money(difference) + " left under this limit " + (spent > forecast ? "so far." : "at the estimated pace."))}
+    </p>
+  </div>;
+}
+
+function GoalCalculator({ balance, amount, saved }) {
+  const [months, setMonths] = useState(12);
+  const target = amount || saved;
+  if (!(target > 0)) return null;
+  const remaining = Math.max(0, target - balance);
+  return <div className="goal-calculator">
+    <div aria-live="polite">
+      <span>{amount && amount !== saved ? "Goal preview" : "Savings plan"}</span>
+      <strong>{remaining ? money(Math.ceil(remaining / months)) + " per month" : "Target reached"}</strong>
+      <p>{remaining ? money(remaining) + " left to reach " + money(target) + "." : "Your balance covers this target."}</p>
+    </div>
+    {remaining > 0 && <>
+      <label>Time to goal <b>{months} {months === 1 ? "month" : "months"}</b>
+        <input type="range" min="1" max="36" value={months} aria-label="Months to reach goal"
+          onChange={e => setMonths(Number(e.target.value))} />
+      </label>
+      <p>Assumes equal monthly additions and no other balance changes. No transfers are scheduled.</p>
+    </>}
+  </div>;
+}
+
+function Target({ id, name, target, onSaved, forecast, previous, spent, balance, savingGoal = false }) {
+
   const [amount, setAmount] = useState(target ? String(target / 100) : "");
+  const draft = Math.round(Number(amount) * 100);
+  const [removing, setRemoving] = useState(false);
   const [label, setLabel] = useState(name || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,24 +109,41 @@ function Target({ id, name, target, onSaved, suggestion, savingGoal = false }) {
     setError("");
     try {
       await api.put("/api/plans", { key: id, name: label, target: remove ? null : Math.round(Number(amount) * 100) }, options());
-      await onSaved(remove ? "Removed." : "Saved.");
+      const item = savingGoal ? "Savings goal" : "Monthly budget";
+      setRemoving(false);
+      onSaved(item + (remove ? " removed." : " saved."));
     } catch { setError("Couldn’t update your plan. Check the amount and try again."); }
     finally { setBusy(false); }
   }
   return (
-    <form className="mt-4 space-y-3" onSubmit={e => { e.preventDefault(); save(false); }}>
-      {suggestion > 0 && <button type="button" className="text-body-sm text-link hover:underline"
-        onClick={() => setAmount(String(suggestion / 100))}>Use {money(suggestion)} as a starting budget</button>}
-      {savingGoal && <input required maxLength={60} className={field} aria-label="Goal name" placeholder="Goal name"
-        value={label} onChange={e => setLabel(e.target.value)} />}
-      <div className="flex flex-wrap items-center gap-2">
-        <input required type="number" min="0.01" max="90071992547409" step="0.01" inputMode="decimal"
+    <form className="target-editor mt-4 space-y-3" onSubmit={e => { e.preventDefault(); if (!removing && !busy) save(false); }}>
+      {!savingGoal && <>
+        <BudgetSummary spent={spent} saved={target} limit={draft} />
+        <BudgetComparison forecast={forecast} spent={spent} limit={draft > 0 ? draft : 0} saved={target} />
+        <div className="budget-shortcuts">
+          {previous > 0 && <button type="button" disabled={busy} onClick={() => setAmount(String(previous / 100))}>Last month · {money(previous)}</button>}
+          {forecast > 0 && <button type="button" disabled={busy} onClick={() => setAmount(String(Math.max(forecast, spent) / 100))}>
+            {forecast < spent ? "Sent so far" : "Forecast"} · {money(Math.max(forecast, spent))}
+          </button>}
+          {amount !== (target ? String(target / 100) : "") && <button type="button" disabled={busy} onClick={() => setAmount(target ? String(target / 100) : "")}>Reset</button>}
+        </div>
+      </>}
+      {savingGoal && <label className="block">Goal name<input disabled={busy} required maxLength={60} className={field} aria-label="Goal name" placeholder="Goal name"
+        value={label} onChange={e => setLabel(e.target.value)} /></label>}
+      <label className="block" htmlFor={"target-" + id}>{savingGoal ? "Goal amount" : "Monthly limit"} (INR)</label>
+      <div className="target-row">
+        <input id={"target-" + id} disabled={busy} required type="number" min="0.01" max="90071992547409" step="0.01" inputMode="decimal"
           className="text-input min-w-0 flex-1" aria-label={savingGoal ? "Goal amount in INR" : "Budget in INR"}
           placeholder="Amount in INR" value={amount} onChange={e => setAmount(e.target.value)} />
-        <button disabled={busy} className="btn-primary-sm">{target ? "Update" : savingGoal ? "Set goal" : "Set budget"}</button>
+        <button disabled={busy || removing} className="btn-primary-sm">{busy ? "Saving…" : target ? "Update" : savingGoal ? "Set goal" : "Set budget"}</button>
       </div>
-      {target && <button type="button" className="text-body-sm text-link hover:underline" disabled={busy} onClick={() => save(true)}>
-        Remove {savingGoal ? "goal" : "budget"}</button>}
+      {savingGoal && <GoalCalculator balance={balance} amount={draft > 0 ? draft : 0} saved={target} />}
+      {target && (removing ? <div className="remove-plan">
+        <span>Remove this {savingGoal ? "goal" : "budget"}?</span>
+        <button type="button" disabled={busy} onClick={() => setRemoving(false)}>Keep</button>
+        <button type="button" className="text-error" disabled={busy} onClick={() => save(true)}>Remove</button>
+      </div> : <button type="button" className="text-body-sm text-link hover:underline" disabled={busy} onClick={() => setRemoving(true)}>
+        Remove {savingGoal ? "goal" : "budget"}</button>)}
       {error && <p role="alert">{error}</p>}
     </form>
   );
@@ -87,6 +181,9 @@ function Statements({ goals, periods }) {
 }
 
 export default function Plans() {
+  const [params, setParams] = useSearchParams();
+  const tab = tools.find(([name]) => name.toLowerCase() === params.get("view"))?.[0] || tools[0][0];
+  const goalId = params.get("goal");
   const [data, setData] = useState(null);
   const [message, setMessage] = useState("");
   const [expired, setExpired] = useState(false);
@@ -107,49 +204,64 @@ export default function Plans() {
     });
     return () => controller.abort();
   }, [revision]);
+  const ready = Boolean(data);
+  useEffect(() => {
+    if (ready && goalId && tab === "Budget & goals") {
+      document.getElementById("goal-" + goalId)?.focus();
+    }
+  }, [ready, goalId, tab]);
   if (!localStorage.getItem("token") || expired) return <Navigate to="/login" replace />;
   const budget = data?.budget;
   const month = data?.periods.at(-1);
 
-  return <main id="main-content" className="container-responsive min-h-screen space-y-6 py-8 font-geist text-ink">
-    <div className="flex items-center justify-between"><Link to="/dashboard" className="text-link">← Dashboard</Link><ThemeToggle /></div>
-    <h1 className="text-3xl font-medium tracking-tight">Financial planning</h1>
-    <p role="status">{message || (!data && "Loading your plan…")}</p>
+  return <main className="workspace tools-page container-responsive min-h-screen space-y-6 pb-10 text-ink">
+    <WorkspaceHeader reviewer={data?.reviewer} title="Financial planning" label="Planning tools" tools={data?.goals.length ? tools : null}
+      selection={tab} onSelect={name => setParams(name === tools[0][0] ? {} : { view: name.toLowerCase() })} />
+    {message && <p role="status" className="tool-message">{message}</p>}
+    {!data && !message && <div className="account-skeleton" role="status" aria-label="Loading your plan" />}
     {data && (!data.goals.length ? <Link className="text-link" to="/dashboard#accounts">Create an account to start planning</Link> : <>
+      <div hidden={tab !== "Budget & goals"} className="planning-view">
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className={card}>
           <p className="section-eyebrow mb-2">{monthName(month)}</p>
           <h2 className={title}>Monthly budget</h2>
-          <p className="mt-4 text-3xl font-medium tabular-nums">{money(data.spent)}</p>
-          <p className="text-body-sm text-mute">Sent outside your accounts{budget && " · " + money(budget.limit) + " budget"}</p>
+          <p className="mt-1 text-body-sm text-mute">Only transfers outside your accounts count toward this limit.</p>
+          <Target spent={data.spent} forecast={data.forecast} previous={data.history?.at(-1)?.outgoing}
+            key={month + "-" + (budget?.limit || 0)} id={month} target={budget?.limit} onSaved={load} />
           {budget && <>
-            <Meter value={data.spent} target={budget.limit} />
-            <div className="rounded-xl bg-link-soft p-4 text-body-sm">
+            <div className="mt-4 rounded-xl bg-link-soft p-4 text-body-sm">
+              <strong>Saved budget · {money(budget.limit)}</strong>
               <p>{budget.remaining < 0 ? money(-budget.remaining) + " over budget." :
                 money(budget.remaining) + " left. To stay within budget, average up to " + money(budget.daily) + " per day over the remaining " + budget.days + (budget.days === 1 ? " day, including today." : " days, including today.")}</p>
               {budget.largest && <p className="mt-2">Largest category · {budget.largest[0]} at {money(budget.largest[1])}</p>}
             </div>
           </>}
+          {data.forecast > 0 && data.ranges && <button className="min-h-11 text-sm text-link" onClick={() => setParams({ view: "activity" })}>Explore forecast ranges →</button>}
           {data.forecast > 0 && !data.ranges && <div className="mt-4 border-t border-hairline pt-4 text-body-sm">
-            <p>Estimated outflow · {money(data.forecast)}</p>
+            <p>How the estimate is calculated</p>
             <p className="text-mute">{data.method === "Neural network" ? "Experimental forecast trained on simulated data" : "Four-month average"}</p>
             {data.pattern && <p className="mt-2">Five-month spending pattern · {data.pattern}</p>}
           </div>}
-          <Target suggestion={data.forecast ? Math.max(data.forecast, data.spent) : null} key={budget?.limit || 0} id={month} target={budget?.limit} onSaved={load} />
         </section>
         <section className={card}>
-          <h2 className={title}>Savings goals</h2>
+          <h2 className={title + " flex items-center gap-2"}><FiTarget className="text-link" />Savings goals</h2>
           <p className="mt-1 text-body-sm text-mute">Each goal tracks an account balance. No money is set aside.</p>
-          {data.goals.map(g => <details className="mt-4 border-t border-hairline pt-4" key={g.account} open={data.goals.length === 1 || undefined}>
-            <summary className="cursor-pointer break-words">{g.name || "Set a goal"} · …{g.account.slice(-8)} · {money(g.balance)}</summary>
-            {g.target && <><Meter value={g.balance} target={g.target} />
-              <p>Target · {money(g.target)}</p>
+          {data.goals.map(g => <details className="mt-4 border-t border-hairline pt-4" key={g.account} open={data.goals.length === 1 || goalId === g.account || undefined}>
+            <summary id={"goal-" + g.account} className="goal-title">
+              <span><strong>{g.name || "Set a goal"}</strong><small>Account …{g.account.slice(-8)}</small></span>
+              <span>{money(g.balance)}{g.target && <small>of {money(g.target)} · {Math.min(100, Math.max(0, Math.floor(g.balance / g.target * 100)))}%</small>}</span>
+              <FiChevronDown />
+              {g.target && <Meter name={g.name} value={g.balance} target={g.target} />}
+            </summary>
+            {g.target && <>
               <p>{g.projection}</p>
               {g.balance < g.target && <p className="text-body-sm text-mute">Based on median monthly net transfers over three complete months, including internal transfers and excluding funding. Assumes the same pace continues.</p>}</>}
-            <Target key={g.target || 0} id={g.account} savingGoal name={g.name} target={g.target} onSaved={load} />
+            <Target key={g.name + "-" + (g.target || 0)} id={g.account} balance={g.balance} savingGoal name={g.name} target={g.target} onSaved={load} />
           </details>)}
         </section>
       </div>
+      </div>
+      <div className="planning-view space-y-5" hidden={tab !== "Activity"}>
       <Outlook data={data} />
       <section className={card}>
         <h2 className={title}>Possible recurring payments</h2>
@@ -160,8 +272,11 @@ export default function Plans() {
         </div>)}
       </section>
       <HistorySearch />
-      <StatementReader />
-      <Statements goals={data.goals} periods={data.periods} />
+      </div>
+      <div className="planning-view space-y-5" hidden={tab !== "Statements"}>
+        <Statements goals={data.goals} periods={data.periods} />
+        <StatementReader />
+      </div>
     </>)}
   </main>;
 }

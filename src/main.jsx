@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/geist'
 import './index.css'
 import './home.css'
+import './experience.css'
+import './workspace.css'
 import App from './App.jsx'
 
 const savedTheme = localStorage.getItem('theme')

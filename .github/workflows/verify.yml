@@ -31,6 +31,25 @@ jobs:
           done
           docker logs bts-web-test
           exit 1
+      - name: Verify asset delivery and video seeking
+        run: |
+          base=http://127.0.0.1:8080
+          assets=$(docker exec bts-web-test ls /usr/share/nginx/html/assets)
+          entry=$(grep -E '^index-.*[.]js$' <<< "$assets")
+          curl -fsS -D "$RUNNER_TEMP/html.headers" "$base/plans" -o "$RUNNER_TEMP/plans.html"
+          grep -qi '^cache-control: no-cache' "$RUNNER_TEMP/html.headers"
+          grep -Fq "/assets/$entry" "$RUNNER_TEMP/plans.html"
+          curl -fsS -H 'Accept-Encoding: gzip' -D "$RUNNER_TEMP/js.headers" "$base/assets/$entry" -o /dev/null
+          grep -qi '^cache-control: .*immutable' "$RUNNER_TEMP/js.headers"
+          grep -qi '^content-encoding: gzip' "$RUNNER_TEMP/js.headers"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/assets/missing.js")" = 404
+          for format in mp4 webm; do
+            video=$(grep -E "^transfer-.*[.]$format$" <<< "$assets")
+            curl -fsS -r 0-1023 -D "$RUNNER_TEMP/video.headers" "$base/assets/$video" -o "$RUNNER_TEMP/fragment"
+            grep -qi '^content-range: bytes 0-1023/' "$RUNNER_TEMP/video.headers"
+            grep -qi "^content-type: video/$format" "$RUNNER_TEMP/video.headers"
+            test "$(wc -c < "$RUNNER_TEMP/fragment")" = 1024
+          done
       - if: github.event_name == 'workflow_dispatch'
         run: docker save bts-web | gzip > frontend-image.tar.gz
       - if: github.event_name == 'workflow_dispatch'

@@ -1,64 +1,128 @@
-import Brand from "./Brand";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { FaBars, FaChartLine, FaSignOutAlt, FaTimes, FaWallet } from "react-icons/fa";
-import ThemeToggle from "./ThemeToggle";
+import {
+  FiActivity, FiArrowUpRight, FiCalendar, FiFileText, FiHome, FiInbox, FiLayers,
+  FiLogOut, FiMessageSquare, FiPieChart, FiSearch, FiSend, FiSettings, FiShield, FiX,
+} from "react-icons/fi";
 import api from "../services/api";
+import Brand from "./Brand";
+import ThemeToggle from "./ThemeToggle";
+import QuickNav from "./QuickNav";
 
-function Navbar({ reviewer }) {
-  const location = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const navLinks = [
-    { href: "#overview", label: "Overview", icon: FaChartLine },
-    { href: "#accounts", label: "Accounts", icon: FaWallet },
-    { href: "/plans", label: "Planning", icon: FaWallet },
-    ...(reviewer ? [{ href: "/reviews", label: "Reviews", icon: FaChartLine }] : []),
-    { href: "/banking", label: "Manage", icon: FaWallet },
-    { href: "#activity", label: "Activity", icon: FaChartLine },
-  ];
+const primary = [
+  ["/dashboard", "Overview", FiHome],
+  ["/dashboard#accounts", "Accounts", FiLayers],
+  ["/plans", "Planning", FiPieChart, "budget goals savings"],
+  ["/banking", "Manage", FiSettings],
+];
+const shortcuts = [
+  ["/plans?view=activity", "Spending and activity", FiActivity, "transactions search forecast recurring"],
+  ["/plans?view=statements", "Account statements", FiFileText, "pdf download read"],
+  ["/banking?view=security", "Sign-in security", FiShield, "devices authenticator password"],
+  ["/banking?view=accounts", "Account controls", FiLayers, "freeze unfreeze"],
+  ["/banking?view=payments", "Beneficiaries and scheduled payments", FiCalendar, "payee schedule transfers"],
+  ["/banking?view=disputes", "Payment disputes", FiMessageSquare],
+];
 
-  if (location.pathname !== "/dashboard") return null;
+function openMenu(dialog) {
+  if (document.querySelector("dialog[open]")) return;
+  dialog.showModal();
+  dialog.querySelector("input").focus();
+}
 
-  const logout = async () => {
+export default function Navbar({ reviewer, canSend, hasAccounts, children }) {
+  const { pathname, hash } = useLocation();
+  const menu = useRef(null);
+  const [query, setQuery] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  const links = [...primary];
+  if (reviewer) links.push(["/reviews", "Reviews", FiInbox]);
+  if (hasAccounts) links.push(["/dashboard#activity", "Activity", FiActivity]);
+  const items = [...links, ...shortcuts];
+  if (canSend) items.splice(2, 0, ["/dashboard#transfer-heading", "Send money", FiSend]);
+  const term = query.trim().toLowerCase();
+  const results = items.filter(([, label, , keywords = ""]) => (label.toLowerCase() + " " + keywords).includes(term));
+
+  useEffect(() => {
+    function shortcut(event) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !event.altKey) {
+        event.preventDefault();
+        openMenu(menu.current);
+      }
+    }
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+
+  async function logout() {
+    setLeaving(true);
     const token = localStorage.getItem("token");
     try {
-      await api.post("/api/auth/logout", {}, { headers: { Authorization: `Bearer ${token}` } });
+      await api.post("/api/auth/logout", {}, { headers: { Authorization: "Bearer " + token } });
     } catch {
       // Clear local auth even if the API is unavailable.
     } finally {
+      try { sessionStorage.removeItem("bts.readPayments"); } catch { /* Storage unavailable. */ }
       localStorage.removeItem("token");
       window.location.assign("/login");
     }
-  };
+  }
 
-  const closeMenu = () => setIsMobileMenuOpen(false);
+  function keyboard(event) {
+    const rows = Array.from(menu.current.querySelectorAll("nav a"));
+    if (!rows.length) return;
+    const index = rows.indexOf(event.target);
+    if (event.key === "Enter" && event.target.tagName === "INPUT") {
+      event.preventDefault();
+      rows[0].click();
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = index + (event.key === "ArrowDown" ? 1 : -1);
+      if (next < 0) menu.current.querySelector("input").focus();
+      else rows[next % rows.length].focus();
+    }
+  }
 
-  return (
-    <header className="sticky top-0 z-50 border-b border-hairline bg-canvas/90 backdrop-blur-md">
-      <div className="container-responsive flex h-16 items-center justify-between gap-4">
-        <Link to="/dashboard" className="flex min-w-0 items-center gap-3" onClick={closeMenu}>
-          <Brand />
-        </Link>
+  const current = pathname === "/dashboard" && ["#accounts", "#activity"].includes(hash) ? pathname + hash : pathname;
+  const signOut = <button type="button" className="nav-logout" onClick={logout} disabled={leaving}>
+    <FiLogOut />{leaving ? "Signing out…" : "Sign out"}
+  </button>;
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
-          {navLinks.map(({ href, label }) => <a key={href} href={href} className="rounded-md px-3 py-2 font-geist text-body-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink">{label}</a>)}
+  return <>
+    <header className="bank-nav">
+      <div className="container-responsive">
+        <Link to="/dashboard" aria-label="BTS dashboard"><Brand /></Link>
+        <nav aria-label="Primary navigation">
+          {links.map(([href, label]) => <Link key={href} to={href}
+            aria-current={href === current ? "page" : undefined}>{label}</Link>)}
         </nav>
-
-        <div className="hidden items-center gap-2 md:flex">
-          <div className="mr-2 hidden items-center gap-2 text-body-sm text-mute lg:flex"><span className="h-2 w-2 rounded-full bg-cyan" aria-hidden="true" />Secure session</div>
-          <ThemeToggle />
-          <button type="button" onClick={logout} className="btn-ghost-sm inline-flex items-center gap-2"><FaSignOutAlt aria-hidden="true" />Logout</button>
-        </div>
-
-        <div className="flex items-center gap-2 md:hidden"><ThemeToggle /><button type="button" className="inline-flex h-11 w-11 items-center justify-center rounded-md text-ink transition-colors hover:bg-hairline-soft" onClick={() => setIsMobileMenuOpen((open) => !open)} aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={isMobileMenuOpen}>{isMobileMenuOpen ? <FaTimes /> : <FaBars />}</button></div>
+        <button className="nav-search" onClick={() => openMenu(menu.current)}
+          aria-label="Find a banking tool" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k">
+          <FiSearch /><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd>
+        </button>
+        {children}
+        <ThemeToggle />
+        {signOut}
       </div>
-
-      {isMobileMenuOpen && <div className="border-t border-hairline bg-canvas md:hidden"><nav className="container-responsive space-y-1 py-3" aria-label="Mobile navigation">
-        {navLinks.map(({ href, label, icon: Icon }) => <a key={href} href={href} onClick={closeMenu} className="flex items-center gap-3 rounded-md px-3 py-3 font-geist text-body-sm text-body hover:bg-hairline-soft hover:text-ink"><Icon className="text-mute" aria-hidden="true" />{label}</a>)}
-        <button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-md px-3 py-3 text-left font-geist text-body-sm text-ink hover:bg-hairline-soft"><FaSignOutAlt aria-hidden="true" />Logout</button>
-      </nav></div>}
     </header>
-  );
+    <QuickNav canSend={canSend} />
+    <dialog ref={menu} className="tool-finder" aria-label="Find a banking tool"
+      onClose={() => setQuery("")} onKeyDown={keyboard}
+      onClick={e => { if (e.target === menu.current) menu.current.close(); }}>
+      <div className="finder-head">
+        <FiSearch />
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+          placeholder="Find a banking tool" aria-label="Search banking tools" />
+        <button aria-label="Close search" onClick={() => menu.current.close()}><FiX /></button>
+      </div>
+      <nav aria-label="Banking shortcuts">
+        {results.map(([href, label, Icon]) => <Link key={href} to={href} onClick={() => menu.current.close()}>
+          <Icon /><span>{label}</span><FiArrowUpRight />
+        </Link>)}
+        {!results.length && <p role="status">No matches. Try “payments” or “statements”.</p>}
+      </nav>
+      <footer>{signOut}</footer>
+    </dialog>
+  </>;
 }
-
-export default Navbar;

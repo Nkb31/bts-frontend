@@ -75,17 +75,17 @@
 
 .dark {
   --color-ink: #f5f7fa;
-  --color-on-primary: #0c091d;
-  --color-body: #b7b8ca;
+  --color-on-primary: #051729;
+  --color-body: #c0cede;
   --color-mute: #a6b0bd;
   --color-faint: #8c98a8;
-  --color-hairline: #2b2c40;
-  --color-hairline-soft: #1c1d2e;
-  --color-canvas: #090a12;
-  --color-canvas-elevated: #12131f;
-  --color-link: #b3a0ff;
+  --color-hairline: #2a405b;
+  --color-hairline-soft: #172a42;
+  --color-canvas: #071222;
+  --color-canvas-elevated: #101f34;
+  --color-link: #88bcff;
   --color-link-deep: #a8ceff;
-  --color-link-soft: #29234a;
+  --color-link-soft: #19385f;
   --color-error: #ff8c8c;
   --color-error-deep: #ff6b6b;
   --color-warning: #ffd166;
@@ -134,20 +134,20 @@
 }
 
 @theme {
-  /* Vercel Geist Colors */
-  --color-ink: #171717;
+  /* Banking interface colors */
+  --color-ink: #10243c;
   --color-on-primary: #ffffff;
-  --color-body: #4d4d4d;
-  --color-mute: #6b7280;
+  --color-body: #425670;
+  --color-mute: #556881;
   --color-faint: #737373;
-  --color-hairline: #ddddea;
-  --color-hairline-soft: #f2f2f2;
-  --color-canvas: #f7f7fc;
+  --color-hairline: #d5dfeb;
+  --color-hairline-soft: #eef4fa;
+  --color-canvas: #f6f9fd;
   --color-canvas-elevated: #ffffff;
-  --color-link: #5943c6;
-  --color-link-deep: #4836a4;
-  --color-link-soft: #ebe8ff;
-  --color-error: #ee0000;
+  --color-link: #155dc1;
+  --color-link-deep: #104798;
+  --color-link-soft: #e1efff;
+  --color-error: #bd1929;
   --color-error-deep: #c50000;
   --color-warning: #f5a623;
   --color-warning-soft: #ffefcf;
@@ -322,7 +322,7 @@
 
 
 .auth-shell,.dashboard-shell {
-  background:radial-gradient(ellipse at 20% 0%,#8160ff17,transparent 60%),var(--color-canvas);
+  background:radial-gradient(ellipse at 20% 0%,#368eff17,transparent 60%),var(--color-canvas);
 }
 .auth-shell { padding-block:76px 40px }
 .auth-card,.error-card,.auth-shell > .grid {
@@ -330,12 +330,12 @@
   border-radius:24px;
 }
 .auth-shell aside,.hero-card {
-  background:linear-gradient(125deg,#18172e,#242042 60%,#4b4185);
+  background:linear-gradient(125deg,#081f3b,#133e6d 60%,#215696);
   color:white;
 }
 .auth-shell aside .waves { height:56%; top:19%; transform:scaleX(-1); mask-image:linear-gradient(transparent,black 20% 80%,transparent) }
 .hero-card .waves { width:80%; left:20%; opacity:.42 }
-.mini-panel { background:#11102985 }
+.mini-panel { background:#08203d85 }
 .text-input { min-height:48px; font-size:16px }
 .dashboard-shell { font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
 .stat-card,.feature-card-elevated { box-shadow:0 8px 32px #07051e06; border-radius:18px }

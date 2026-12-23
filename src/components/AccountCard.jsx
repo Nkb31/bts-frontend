@@ -1,47 +1,57 @@
-import { FaUniversity } from "react-icons/fa";
+﻿import { Link } from "react-router-dom";
+import { useState } from "react";
+import { FiArrowUpRight, FiCopy, FiCreditCard } from "react-icons/fi";
 
-function AccountCard({ account, balance }) {
-  const formatCurrency = (amount, currency) => {
-    const numericAmount = Number(amount) || 0;
+function GoalProgress({ goal, amount }) {
+  const saved = Math.round(amount * 100);
+  const percent = Math.max(0, Math.min(100, Math.floor(saved * 100 / goal.target)));
+  const milestone = [25, 50, 75, 100].find(step => step > percent);
+  const remaining = ((goal.target - saved) / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" });
+  return <Link className="account-goal" to={"/plans?goal=" + goal.account}>
+    <span><strong>{goal.name || "Savings goal"}</strong><b>{percent}%</b></span>
+    <span className="milestone-track" aria-hidden="true"><i style={{ width: percent + "%" }} /></span>
+    <span>{milestone ? remaining + " to go · Next milestone " + milestone + "%" : "Goal reached"} <FiArrowUpRight /></span>
+  </Link>;
+}
+
+function AccountCard({ account, goal, balance, hidden, onSend }) {
+  const [feedback, setFeedback] = useState("");
+  const currency = account.currency || "INR";
+  const amount = Number(balance) || 0;
+  let formatted;
+  try {
+    formatted = amount.toLocaleString("en-IN", { style: "currency", currency });
+  } catch {
+    formatted = currency + " " + amount.toLocaleString("en-IN");
+  }
+
+  async function copy() {
     try {
-      return new Intl.NumberFormat("en-IN", {
-        style: "currency",
-        currency: currency || "INR",
-      }).format(numericAmount);
+      await navigator.clipboard.writeText(account._id);
+      setFeedback("Account ID copied.");
     } catch {
-      return `${currency || ""} ${numericAmount.toLocaleString("en-IN")}`.trim();
+      setFeedback("Select the ID above to copy it manually.");
     }
-  };
+  }
 
   return (
-    <div className="feature-card account-card cursor-default rounded-2xl p-5">
-      <div className="mb-4 flex items-start justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-link-soft text-link" aria-hidden="true"><FaUniversity /></span>
-            <h3 className="font-geist text-base font-medium text-ink sm:text-heading-md">Bank Account</h3>
-          </div>
-          <p className="mt-1 font-geist text-body-sm text-mute">Account #{account._id?.slice(-8) || "N/A"}</p>
-        </div>
-        <span className={`whitespace-nowrap rounded-full px-2.5 py-1 font-geist text-label-sm ${account.status?.toLowerCase() === "active" ? "bg-cyan-soft text-cyan" : account.status?.toLowerCase() === "pending" ? "bg-warning-soft text-warning-deep" : "bg-error-deep/10 text-error-deep"}`}>
-          {account.status?.toLowerCase() || "unknown"}
-        </span>
+    <article className="feature-card account-card rounded-2xl p-5">
+      <header>
+        <FiCreditCard aria-hidden="true" />
+        <h3>{currency} · …{account._id.slice(-8)}</h3>
+        <span className="tool-status" data-active={account.status === "Active"}>{account.status}</span>
+      </header>
+      <p className="text-body-sm text-mute">Balance</p>
+      <strong key={hidden ? "hidden" : formatted} className="account-amount">{hidden ? "••••••" : formatted}</strong>
+      {goal?.target > 0 && currency === "INR" && <GoalProgress goal={goal} amount={amount} />}
+      <p className="text-body-sm text-mute">Account ID</p>
+      <code className="select-all break-all">{account._id}</code>
+      <div className="account-actions">
+        <button type="button" onClick={copy}><FiCopy />Copy ID</button>
+        {onSend && <button type="button" onClick={onSend}>Send money<FiArrowUpRight /></button>}
       </div>
-      <div className="space-y-3">
-        <div className="ledger-row">
-          <span className="font-geist text-body-sm text-mute">Currency</span>
-          <span className="font-geist text-body-sm font-medium text-ink">{account.currency}</span>
-        </div>
-        <div className="ledger-row">
-          <span className="font-geist text-body-sm text-mute">Balance</span>
-          <span className="font-geist text-body-sm font-medium text-ink">{formatCurrency(balance, account.currency)}</span>
-        </div>
-        <div className="mt-3 border-t border-hairline pt-3">
-          <span className="font-geist text-body-sm text-mute">Account ID</span>
-          <p className="mt-1 break-all font-geist text-body-sm text-ink">{account._id}</p>
-        </div>
-      </div>
-    </div>
+      <p className="text-body-sm text-body mt-2 empty:hidden" role="status">{feedback}</p>
+    </article>
   );
 }
 

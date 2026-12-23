@@ -85,7 +85,7 @@ export function Assistant({ token, analytics }) {
       <h2 className="text-heading-lg font-medium">Ask BTS</h2>
       <p className="text-body-sm text-mute">Ask about spending, budgets, savings goals or how BTS works. Read-only.</p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm">
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" disabled={busy || typeof memory !== "boolean"} checked={memory === true}
             onChange={event => remember(event.target.checked)} /> Remember topic
         </label>
@@ -107,7 +107,7 @@ export function Assistant({ token, analytics }) {
           onChange={e => { setQuery(e.target.value); setReply(null); }} />
         <button className="btn-primary-sm" disabled={busy || !query.trim()}>{busy ? "Checking…" : "Ask"}</button>
       </form>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-body-sm text-link">
+      <div className="assistant-prompts mt-3 text-body-sm text-link">
         {["Find payments like dining", "Monthly summary", "Spending trend", "Budget tips", "Savings goals", "Show payments between ₹500 and ₹2,000", "How is the forecast calculated?"].map(q =>
           <button key={q} disabled={busy} onClick={() => ask(q)} className="hover:underline">{q}</button>)}
       </div>

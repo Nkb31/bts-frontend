@@ -26,7 +26,7 @@ function Activity({ series }) {
   });
   const max = Math.max(1, ...buckets.map(row => Number(row[metric])));
   const current = buckets[index];
-  return <div className="my-5 border-y border-hairline py-4">
+  return <div className="stream-chart my-5 border-y border-hairline py-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-medium">Five-minute intervals</h3>
       <select aria-label="Chart metric" className="rounded-lg border border-hairline bg-transparent p-2"
@@ -44,7 +44,7 @@ function Activity({ series }) {
       </button>)}
     </div>
     <div className="mt-2 flex justify-between text-mute"><span>{time(series[0].time)}</span><span>Now</span></div>
-    <p className="mt-2 break-words tabular-nums">{current.label} · {current.payments} payments · {money(current.value)} transferred · {current.flagged} flags</p>
+    <p aria-live="polite" className="mt-2 break-words tabular-nums">{current.label} · {current.payments} payments · {money(current.value)} transferred · {current.flagged} flags</p>
   </div>;
 }
 
@@ -147,7 +147,7 @@ export default function PaymentStream({ token }) {
   const count = failure ? data.failures?.[failure] ?? 0 : data.counts.failed || 0;
   const items = data.failed.filter(row => row.reason === "Scoring unavailable")
     .map(row => ({ id: row._id, revision: row.revision }));
-  return <section className="feature-card mt-5 text-body-sm" aria-label="Live payments">
+  return <section className="stream-panel feature-card mt-5 text-body-sm" aria-label="Live payments">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-heading-lg">Live payments</h2>
       <button className="btn-ghost-sm" onClick={() => downloadReport(data)}>Download aggregate JSON</button>
@@ -155,7 +155,7 @@ export default function PaymentStream({ token }) {
     </div>
     {error && <p role="alert">Refresh failed. Showing the previous snapshot while reconnecting.</p>}
     <p className="mt-2 text-mute">Last 60 minutes by posting time. Ledger checks run before counting. Flags can arrive later as scoring completes.</p>
-    <dl className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+    <dl className="stream-metrics mt-4 grid grid-cols-2 md:grid-cols-4">
       {[[ "Transferred", money(total.value)], ["Transfers", total.transfers], ["Funding payments", total.payments - total.transfers],
         ["Model flags", total.flagged], ["In progress", data.outstanding], ["Oldest waiting", data.oldestSeconds + "s"],
         ["Retrying", data.counts.retry || 0], ["Ledger mismatches", data.mismatches]].map(([label, value]) =>

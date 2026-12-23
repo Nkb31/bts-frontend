@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { FiPlay, FiPause } from "react-icons/fi";
 import Brand from "./Brand";
 
 export function Waves() {
@@ -5,11 +7,11 @@ export function Waves() {
     <svg className="waves" viewBox="0 0 500 310" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id="foil" x2="1" y2=".25">
-          <stop stopColor="#9284ff" stopOpacity="0" />
-          <stop offset=".38" stopColor="#736aff" />
-          <stop offset=".62" stopColor="#dfbdff" />
-          <stop offset=".78" stopColor="#a498ff" />
-          <stop offset="1" stopColor="#75ebff" />
+          <stop stopColor="#72acfe" stopOpacity="0" />
+          <stop offset=".38" stopColor="#4698ff" />
+          <stop offset=".62" stopColor="#ffdda2" />
+          <stop offset=".78" stopColor="#93d6ff" />
+          <stop offset="1" stopColor="#89edff" />
         </linearGradient>
       </defs>
       <g fill="none" stroke="url(#foil)" strokeWidth="1.25">
@@ -21,18 +23,25 @@ export function Waves() {
   );
 }
 
-export default function CardArt() {
+export default function CardArt({ pausedView = false }) {
+  const [paused, setPaused] = useState(false);
   return (
-    <div className="scene" aria-hidden="true">
+    <div className="scene" data-paused={paused || pausedView} data-preview={pausedView}>
       <div className="orbit" /><div className="orbit" /><div className="orbit" />
-      <div className="float">
-        <div className="bank-card">
+      <div className="float" aria-hidden="true">
+        <div className="bank-card" onPointerMove={event => {
+          if (paused || event.pointerType !== "mouse") return;
+          const card = event.currentTarget;
+          const rect = card.getBoundingClientRect();
+          card.style.setProperty("--shine-x", (event.clientX - rect.left) / rect.width * 100 + "%");
+          card.style.setProperty("--shine-y", (event.clientY - rect.top) / rect.height * 100 + "%");
+        }}>
           <Waves />
           <Brand />
           <svg className="chip" viewBox="0 0 90 44" fill="none">
             <defs>
               <linearGradient id="metal" x2="1" y2="1">
-                <stop stopColor="#85879a"/><stop offset=".52" stopColor="#f5f6ff"/><stop offset="1" stopColor="#878caa"/>
+                <stop stopColor="#ae8948"/><stop offset=".52" stopColor="#fff3cc"/><stop offset="1" stopColor="#d8ae67"/>
               </linearGradient>
             </defs>
             <rect x="1" y="1" width="53" height="42" rx="8" fill="url(#metal)" />
@@ -44,6 +53,10 @@ export default function CardArt() {
           <span className="circles" />
         </div>
       </div>
+      <button type="button" className="motion-toggle" hidden={pausedView} onClick={() => setPaused(!paused)}
+        aria-label={paused ? "Play card animation" : "Pause card animation"}>
+        {paused ? <FiPlay /> : <FiPause />}
+      </button>
     </div>
   );
 }
