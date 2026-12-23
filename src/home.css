@@ -44,21 +44,24 @@
   letter-spacing:-.072em;
   line-height:1.03;
 }
-.intro h1 span {
-  background:linear-gradient(105deg,var(--color-link),var(--highlight));
-  background-clip:text;
-  color:transparent;
+.intro h1 span,.home-help em {
+  font-family:"Instrument Serif",Georgia,serif;
+  font-style:italic;
+  font-weight:400;
+  letter-spacing:-.032em;
+  color:var(--color-link);
 }
+.intro h1 span { font-size:1.19em }
 .summary { font-size:clamp(16px,1.35vw,19px); max-width:25em; color:var(--color-body); line-height:1.65 }
 .actions { gap:16px; margin-top:36px; font-size:15px; font-weight:520 }
 .actions :is(a,button) { padding:0 24px; min-height:54px; font-size:inherit }
 .actions svg { font-size:20px }
-.benefits { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--color-hairline); padding:44px 0 72px }
-.benefits article { align-items:start; gap:18px; padding-right:8% }
+.benefits { display:grid; grid-template-columns:repeat(3,1fr); border-top:1px solid var(--color-hairline); padding:38px 0 }
+.benefits article { align-items:center; gap:18px; padding-right:8% }
 .benefits article + article { border-left:1px solid var(--color-hairline); padding-left:11% }
 .benefits svg { color:var(--color-link); font-size:26px; stroke-width:1.6; flex:none }
-.benefits h2 { font-size:18px; letter-spacing:-.025em; font-weight:550 }
-.benefits p { margin-top:7px; font-size:15px; color:var(--color-body); line-height:1.6; max-width:26ch }
+.benefits h2 { font-size:14px; font-weight:500; color:var(--color-body) }
+.benefits p { margin-top:4px; font-size:clamp(23px,2.4vw,32px); font-weight:540; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
 .landing-shell footer { color:var(--color-mute); font-size:13px; padding-bottom:24px }
 dialog {
   margin:auto; background:var(--color-canvas-elevated); color:var(--color-ink);
@@ -139,7 +142,8 @@ dialog li::marker { color:var(--color-link) }
   .summary,.scene { margin:auto }
   .kicker,.actions { justify-content:center }
   .scene { width:min(92%,530px) }
-  .benefits article { flex-direction:column }
+  .benefits article { flex-direction:column; text-align:center; padding:0 4% }
+  .benefits article + article { padding-left:4% }
 }
 @media (max-width:640px) {
   .home-nav { height:76px }
@@ -151,5 +155,7 @@ dialog li::marker { color:var(--color-link) }
   .actions :is(a,button) { min-height:48px; padding-inline:15px }
   .benefits { grid-template-columns:1fr; padding:32px 0; gap:26px }
   .benefits article, .benefits article + article { flex-direction:row; padding:0; border:0 }
-  .benefits p { max-width:none; margin-top:4px }
+  .benefits article div { flex:1; display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left }
+  .benefits p { margin:0 }
+  .benefits svg { font-size:20px }
 }

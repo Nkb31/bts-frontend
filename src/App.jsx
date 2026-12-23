@@ -29,7 +29,7 @@ const Plans = loadPage(() => import("./pages/Plans"));
 const Reviews = loadPage(() => import("./pages/Reviews"));
 
 const pageNames = {
-  "/": "Personal banking", "/demo": "Interactive demo", "/login": "Sign in",
+  "/": "Banking simulation", "/demo": "Interactive demo", "/login": "Sign in",
   "/verify-email": "Verify email", "/register": "Create account", "/forgot-password": "Reset password",
   "/dashboard": "Account overview", "/banking": "Manage banking", "/plans": "Financial planning",
   "/reviews": "Transfer reviews", "/401": "Sign in required", "/403": "Access denied", "/500": "Service error",

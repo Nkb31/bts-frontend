@@ -52,7 +52,7 @@ export default function Register() {
   );
 
   return (
-    <AuthLayout title="Create account" subtitle="Enter your details to get started." error={error}>
+    <AuthLayout title="Create account" subtitle="Create a simulation profile. Use a fictional name and an email you can access." error={error}>
       <form onChange={() => setError("")} onSubmit={handleSubmit} className="access-form">
         <div>
           <label htmlFor="register-name">Full name</label>

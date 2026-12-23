@@ -43,7 +43,7 @@ export default function Demo() {
       </header>
       <p className="section-eyebrow">Sample dashboard · June 2026</p>
       <h1>Try a transfer</h1>
-      <p className="text-body mb-6">Send sample money to see your balance and spending change. Nothing leaves this page.</p>
+      <p className="text-body mb-6">Practice with sample funds. No real money moves.</p>
       <section className="hero-card relative overflow-hidden rounded-2xl p-6 sm:p-8">
         <Waves />
         <div className="relative grid items-center gap-6 md:grid-cols-2">

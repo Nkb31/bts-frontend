@@ -608,8 +608,56 @@
 @container (max-width:410px) {
   .demo-resume { bottom:108px; left:10px; width:44px; height:44px }
 }
-.landing-shell footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; border-top:1px solid var(--color-hairline); padding-top:16px }
-.landing-shell footer a { display:flex; align-items:center; min-height:44px; color:var(--color-link) }
+.intro-copy .summary { text-wrap:balance }
+.home-help {
+  display:grid;
+  grid-template-columns:.8fr 1.2fr;
+  gap:6%;
+  padding:clamp(48px,7vw,100px) 0;
+  border-block:1px solid var(--color-hairline);
+}
+.home-help h2 { margin-top:16px; font-size:clamp(38px,4.2vw,60px); font-weight:540; line-height:1.14; letter-spacing:-.06em }
+.home-help em { font-size:1.1em }
+.home-questions details { border-bottom:1px solid var(--color-hairline) }
+.home-questions summary { display:flex; gap:18px; align-items:center; justify-content:space-between; cursor:pointer; list-style:none; padding-block:20px; font-size:clamp(16px,1.6vw,20px); letter-spacing:-.025em; font-weight:520 }
+.home-questions summary::-webkit-details-marker { display:none }
+.home-questions summary svg { flex:none; color:var(--color-link); font-size:22px }
+.home-questions details[open] svg { rotate:45deg }
+.home-questions p,.home-info p { font-size:16px; color:var(--color-body); line-height:1.65 }
+.home-questions p { padding:0 24px 22px 0 }
+.home-info p { margin-top:14px }
+.home-questions a { color:var(--color-link); text-decoration:underline }
+html:has(.landing-shell dialog[open]) { overflow:hidden }
+.footer-main { display:grid; grid-template-columns:2fr repeat(3,1fr); gap:24px; padding:52px 0 38px }
+.footer-main .brand { color:var(--color-ink) }
+.footer-main p { margin-top:12px; font-size:15px; line-height:1.6; max-width:26ch }
+.footer-main h2 { font-size:15px; color:var(--color-ink); margin:8px 0; font-weight:600 }
+.home-footer :is(a,button) { display:flex; align-items:center; min-height:44px; width:fit-content; text-align:left; font-size:14px; color:var(--color-body) }
+.home-footer :is(a,button):hover,.home-questions summary:hover { color:var(--color-link) }
+.footer-end { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; border-top:1px solid var(--color-hairline); padding-top:16px }
+@media (max-width:900px) {
+  .home-help { grid-template-columns:1fr; gap:12px }
+  .home-help .kicker { justify-content:start }
+  .home-help .guide-link { margin-top:6px }
+  .footer-main { grid-template-columns:repeat(3,1fr); gap:20px; padding-block:28px }
+  .footer-main > div { grid-column:1/-1 }
+  .footer-main p { max-width:unset; margin:4px 0 }
+}
+@media (max-width:560px) {
+  .footer-main { grid-template-columns:repeat(2,1fr); gap:12px }
+  .footer-main nav:last-child { grid-column:1/-1; display:flex; gap:0 16px; flex-wrap:wrap }
+  .footer-main nav:last-child h2 { width:100% }
+  .landing-shell dialog { padding:22px; max-height:90svh }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .home-questions summary svg { transition:rotate .22s ease }
+  .home-questions details[open] p { animation:arrive .24s ease-out }
+  @supports (animation-timeline:view()) {
+    .home-help > div,.footer-main nav { animation:enter-view linear both; animation-timeline:view(); animation-range:entry 0% entry 55% }
+    .benefits article:nth-child(2) { animation-range:entry 10% entry 65% }
+    .benefits article:nth-child(3) { animation-range:entry 20% entry 85% }
+  }
+}
 @media (max-width:900px) {
   .transfer-tour { grid-template-columns:minmax(0,1fr); gap:22px }
   .transfer-tour .tour-intro { display:contents }

@@ -56,7 +56,7 @@ export default function Login() {
   };
   return (
     <AuthLayout title={requiresOtp ? "Verify your sign-in" : "Welcome back"}
-      subtitle={requiresOtp ? email : "Sign in to manage your accounts and transfers."} error={error}>
+      subtitle={requiresOtp ? email : "Sign in to manage your simulated accounts and transfers."} error={error}>
           {unverified && !requiresOtp && <Link className="text-link inline-block mb-5" to="/verify-email">Request a new verification link</Link>}
           {notice && <div role="status" aria-live="polite" className="mb-6 rounded-sm border border-cyan bg-cyan-soft px-4 py-3 font-geist text-body-sm text-ink">{notice}</div>}
           {!requiresOtp ? <form onSubmit={handleSubmit} className="space-y-5" autoComplete="on">

@@ -8,8 +8,8 @@ import { FiArrowRight, FiMaximize, FiMinimize, FiPause, FiPlay, FiRotateCcw } fr
 
 const time = seconds => Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 const chapters = [
-  { start: 0, title: "Choose the recipient" },
-  { start: 4, title: "Enter ₹2,500 for bills" },
+  { start: 0, title: "Choose a sample amount" },
+  { start: 4, title: "Review ₹2,500 for bills" },
   { start: 8, title: "Check the confirmation" },
 ];
 
@@ -197,7 +197,7 @@ export default function DemoPlayer({ ref, onGuide }) {
       <div className="tour-intro">
         <p className="kicker">10-second demo</p>
         <h2 id="tour-title">Send a transfer</h2>
-        <p className="summary">Follow a sample payment from account selection to confirmation.</p>
+        <p className="summary">Watch ₹2,500 move from a sample balance to a confirmed payment. Then try it yourself.</p>
         {!failed && <div className="demo-chapters" role="group" aria-label="Video chapters">
           {chapters.map(({ start, title }, index) => (
             <button key={start} type="button" aria-current={active === index ? "step" : undefined} onClick={() => jump(start)}>
