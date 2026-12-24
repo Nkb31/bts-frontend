@@ -49,7 +49,7 @@ export default function TransferDialog({ transfer, recipientName, busy, onConfir
       <div className="review-actions">
         {history && completed && !demo && <Link className="text-link" to="/banking" state={{ transaction: transfer._id }}>Dispute transfer</Link>}
         {!receipt && <button disabled={busy} onClick={onClose}>Edit</button>}
-        <button className="btn-primary" disabled={busy} onClick={receipt ? onClose : onConfirm}>
+        <button className="btn-primary" aria-busy={busy} disabled={busy} onClick={receipt ? onClose : onConfirm}>
           {receipt ? "Done" : busy ? "Sending…" : demo ? "Simulate transfer" : "Confirm and send"}
         </button>
       </div>

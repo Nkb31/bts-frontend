@@ -222,7 +222,7 @@ function Dashboard() {
           </div>
           <div className="overview-actions">
             {!loading && !refreshFailed && <DashboardTour username={username} hasAccounts={accounts.length > 0} canSend={active.length > 0} demo={demo} />}
-            {(accounts.length > 0 || loading) && <button onClick={createAccount} disabled={creating || loading || refreshFailed} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
+            {(accounts.length > 0 || loading) && <button onClick={createAccount} aria-busy={creating} disabled={creating || loading || refreshFailed} className="btn-primary w-full sm:w-auto disabled:cursor-not-allowed disabled:opacity-50">
             {creating ? "Creating account..." : "Create account"}
           </button>}
           </div>
@@ -323,7 +323,7 @@ function Dashboard() {
               </div>
               <p className="mb-4 font-geist text-body-md text-mute">Your first account starts here</p>
               <p className="mb-6 font-geist text-body-sm text-mute">Create an account to get an ID you can share to receive transfers.</p>
-              <button onClick={createAccount} disabled={creating} className="btn-primary disabled:opacity-50">{creating ? "Creating..." : "Create first account"}</button>
+              <button onClick={createAccount} aria-busy={creating} disabled={creating} className="btn-primary disabled:opacity-50">{creating ? "Creating..." : "Create first account"}</button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-6">

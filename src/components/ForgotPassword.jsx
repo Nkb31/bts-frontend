@@ -88,7 +88,7 @@ export default function ForgotPassword() {
             onChange={event => setEmail(event.target.value)} placeholder="you@example.com"
             className="text-input w-full" required disabled={loading} />
         </div>}
-        <button type="submit" className="btn-primary w-full" disabled={loading}>
+        <button type="submit" className="btn-primary w-full" aria-busy={loading} disabled={loading}>
           {loading ? "Please wait…" : sent ? "Update password" : "Send code"}
         </button>
       </form>

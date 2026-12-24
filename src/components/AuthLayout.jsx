@@ -95,7 +95,7 @@ export function ResendVerification({ address }) {
         <input id="verification-email" type="email" autoComplete="email" value={email} disabled={busy}
           onChange={event => setEmail(event.target.value)} required className="text-input w-full" />
       </div>}
-      <button className="btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Resend verification link"}</button>
+      <button className="btn-primary w-full" aria-busy={busy} disabled={busy}>{busy ? "Sending…" : "Resend verification link"}</button>
       {message && <p role="status" className="text-body-sm text-body">{message}</p>}
     </form>
   );

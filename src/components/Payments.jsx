@@ -179,7 +179,7 @@ export default function Payments({ data, accounts, run, busy }) {
         {error && <p role="alert">{error}</p>}
         <div className="review-actions mt-5">
           <button type="button" disabled={busy} onClick={() => dialog.current.close()}>{draft ? "Edit" : "Back"}</button>
-          <button className="btn-primary" disabled={busy}>{busy ? "Saving…" : draft ? "Confirm schedule" : type === "cancel" ? "Cancel schedule" : "Remove beneficiary"}</button>
+          <button className="btn-primary" aria-busy={busy} disabled={busy}>{busy ? "Saving…" : draft ? "Confirm schedule" : type === "cancel" ? "Cancel schedule" : "Remove beneficiary"}</button>
         </div>
       </form>}
     </dialog>

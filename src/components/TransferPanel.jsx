@@ -130,7 +130,7 @@ function TransferPanel({ balances, source, setSource, payees = [], accounts, tok
           <input className="text-input w-full mt-2" maxLength={120} value={description} onChange={e => setDescription(e.target.value)} placeholder="Optional" />
         </label>
         <TransferCheck key={JSON.stringify([amount, description])} token={token} note={description} amount={amount} category={category} onChoose={setCategory} />
-        <div className="md:col-span-3"><button type="submit" disabled={submitting || Boolean(sameAccount) || accounts.length === 0} className="btn-primary w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">{submitting ? "Processing…" : "Review transfer"}</button></div>
+        <div className="md:col-span-3"><button type="submit" aria-busy={submitting} disabled={submitting || Boolean(sameAccount) || accounts.length === 0} className="btn-primary w-full sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed">{submitting ? "Processing…" : "Review transfer"}</button></div>
         </fieldset>
       </form>
       {review && <TransferDialog recipientName={review._id ? undefined : recipient?.name} transfer={review} busy={submitting}

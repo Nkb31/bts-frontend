@@ -28,6 +28,10 @@ Your user ID is different from a bank account ID. Never share a password, sign-i
 
 Authenticator apps work independently of email. Save your recovery codes when enabling the authenticator. Changing this setting signs out all sessions. Email verification, email login codes and password reset require a configured sender on the API. These features are currently disabled on the public demo.
 
+### Button feedback and reduced motion
+
+During sign-in, account creation, transfers and payment updates, the submit button shows a status such as “Signing you in...” or “Sending…” and stays disabled while the request is pending. If you enable reduced motion on your device, the status text remains visible without the animated line.
+
 ### Statement privacy
 
 The [statement reader](src/services/readStatement.js) uses PDF.js and Tesseract in the browser. It accepts an English INR statement in PDF, PNG or JPEG format, up to 10 MB and ten PDF pages. The reader processes the selected file locally. Review the extracted amounts before relying on them. OCR can misread decimal points or digits.

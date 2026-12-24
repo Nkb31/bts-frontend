@@ -73,7 +73,7 @@ export default function Register() {
         </div>
         <PasswordFields prefix="register" password={password} setPassword={setPassword}
           confirmation={confirmPassword} setConfirmation={setConfirmPassword} disabled={loading} />
-        <button type="submit" className="btn-primary w-full" disabled={loading}>{loading ? "Creating account…" : "Create Account"}</button>
+        <button type="submit" className="btn-primary w-full" aria-busy={loading} disabled={loading}>{loading ? "Creating account…" : "Create Account"}</button>
       </form>
       <p className="text-center text-body-sm text-body">Already have an account? <Link className="auth-return" to="/login">Sign in</Link></p>
     </AuthLayout>

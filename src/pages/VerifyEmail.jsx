@@ -29,7 +29,7 @@ export default function VerifyEmail() {
       subtitle={done ? "Your account is ready. Sign in to continue." : token && !error
         ? "Confirm your email address to finish registration." : "Enter your account email to request a new verification link."}
       error={error}>
-      {token && !done && <button className={error ? "text-link mb-4 min-h-11" : "btn-primary w-full"} disabled={busy} onClick={verify}>
+      {token && !done && <button className={error ? "text-link mb-4 min-h-11" : "btn-primary w-full"} aria-busy={busy} disabled={busy} onClick={verify}>
         {busy ? "Verifying…" : error ? "Try this link again" : "Verify email"}
       </button>}
       {!done && (!token || error) && <ResendVerification />}

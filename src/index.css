@@ -366,6 +366,12 @@
   :is(.btn-primary, .btn-primary-sm):focus-visible::after {
     animation:button-sheen .65s ease-out;
   }
+  .btn-primary[aria-busy="true"]::after {
+    inset:auto 0 4px;
+    height:2px;
+    background:linear-gradient(90deg, transparent 30%, currentColor, transparent 70%);
+    animation:button-sheen 1.2s ease-in-out infinite;
+  }
   :is(.btn-primary, .open-link) svg { transition:translate .22s ease-out }
   [data-theme-toggle] svg { transition:rotate .3s ease-out }
   .banking-panel, nav[aria-label="Mobile navigation"] {
