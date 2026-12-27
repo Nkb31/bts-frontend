@@ -39,7 +39,11 @@ export default function Demo() {
     <main id="main-content" className="workspace container-responsive min-h-screen pb-12" tabIndex={-1}>
       <header className="flex items-center justify-between gap-2 py-5">
         <Link to="/" aria-label="BTS home"><Brand /></Link>
-        <div className="flex items-center gap-2"><ThemeToggle /><Link to="/register" onClick={() => demoMilestone("signup")} className="btn-primary">Create account</Link></div>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Link to="/register" onClick={() => demoMilestone("signup")}
+            className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-sm font-medium text-link">Create account</Link>
+        </div>
       </header>
       <p className="section-eyebrow">Sample dashboard · June 2026</p>
       <h1>Try a transfer</h1>

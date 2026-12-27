@@ -51,7 +51,7 @@ export default function LandingPage() {
             <h1>Move money<br /> <span>with clarity.</span></h1>
             <p className="summary">Practice transfers and budgeting with sample funds. No real money moves.</p>
             <div className="actions">
-              <Link to="/demo" onClick={() => demoMilestone("try")} className="btn-primary">Try the dashboard <FiArrowRight /></Link>
+              <Link to="/demo" onClick={() => demoMilestone("try")} className="btn-primary">Try a transfer <FiArrowRight /></Link>
               <button onClick={() => video.current.watch()}><FiPlayCircle /> Watch demo</button>
             </div>
           </div>

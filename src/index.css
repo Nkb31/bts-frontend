@@ -226,7 +226,7 @@
 
   /* Text Inputs */
   .text-input {
-    @apply bg-canvas-elevated text-ink border border-hairline font-geist text-body-md rounded-sm px-3 py-2.5;
+    @apply bg-canvas-elevated text-ink border border-mute font-geist text-body-md rounded-sm px-3 py-2.5;
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
 
